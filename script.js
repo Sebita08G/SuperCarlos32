@@ -71,11 +71,24 @@
 
   let coins = LEVEL.coinPositions.map(([x,y]) => ({x,y,collected:false,animation:null,radius:25,dropped:false}));
   let goal = {x:LEVEL.goalPosition[0],y:LEVEL.goalPosition[1],animation:null,radius:38};
-  let monkeys = LEVEL.monkeys.map((p,index) => ({
+  function createMonkey(p, index = monkeys.length) {
+    return {
+      id: index, x: p.x, y: p.y, homeX: p.x, homeY: p.y,
+      patrolRadius: p.radius ?? 52, angle: index * 1.7,
+      state: "patrol", direction: "front", flipX: false,
+      speed: 122, detectRadius: 255, contactRadius: 39,
+      animation: GameSprites.create("monkey", "walkFront"),
+      hitPlayerCooldown: 0, attackHit: false, defeatedTimer: 0,
+      coinDropped: false
+    };
+  }
+
+  let monkeys = LEVEL.monkeys.map((p, index) => ({
     id:index,x:p.x,y:p.y,homeX:p.x,homeY:p.y,patrolRadius:p.radius,angle:index*1.7,
     state:"patrol",direction:"front",flipX:false,speed:122,detectRadius:255,contactRadius:39,
     animation:null,hitPlayerCooldown:0,attackHit:false,defeatedTimer:0,coinDropped:false
   }));
+  let starSpawned = Boolean(LEVEL.goalPosition);
   let collectedCoins = 0;
   let playerHealth = 3;
   let damageCooldown = 0;
@@ -201,12 +214,25 @@
     monkey.hitPlayerCooldown = Math.max(0, monkey.hitPlayerCooldown - dt);
     const dxToPlayer = player.x - monkey.x, dyToPlayer = player.y - monkey.y;
     const distanceToPlayer = Math.hypot(dxToPlayer, dyToPlayer);
-    if (monkey.state === "patrol" && distanceToPlayer < monkey.detectRadius) { monkey.state = "chase"; setStatus("¡Un mono te ha visto!"); }
+    if (monkey.state === "patrol" && distanceToPlayer < monkey.detectRadius) {
+      monkey.state = "chase";
+      setStatus("¡Un mono te ha visto!");
+    } else if (monkey.state === "chase" && distanceToPlayer > monkey.detectRadius * 1.45) {
+      monkey.state = "patrol";
+    }
+
     if (monkey.state === "patrol") {
       monkey.angle += dt * 1.05;
-      const tx=monkey.homeX+Math.cos(monkey.angle)*monkey.patrolRadius, ty=monkey.homeY+Math.sin(monkey.angle)*monkey.patrolRadius;
-      const dx=tx-monkey.x, dy=ty-monkey.y, length=Math.hypot(dx,dy)||1, step=Math.min(length,monkey.speed*0.72*dt);
-      monkey.x+=dx/length*step; monkey.y+=dy/length*step; updateEnemyFacing(monkey,dx,dy);
+      const tx=monkey.homeX+Math.cos(monkey.angle)*monkey.patrolRadius;
+      const ty=monkey.homeY+Math.sin(monkey.angle)*monkey.patrolRadius;
+      const dx=tx-monkey.x, dy=ty-monkey.y;
+      const length=Math.hypot(dx,dy)||1;
+      const step=Math.min(length,monkey.speed*0.72*dt);
+      const nextX=monkey.x+dx/length*step;
+      const nextY=monkey.y+dy/length*step;
+      if (canStandAt(nextX, monkey.y)) monkey.x=nextX;
+      if (canStandAt(monkey.x, nextY)) monkey.y=nextY;
+      updateEnemyFacing(monkey,dx,dy);
     } else if (monkey.state === "chase" && distanceToPlayer > 1) {
       const dx=dxToPlayer/distanceToPlayer, dy=dyToPlayer/distanceToPlayer;
       const nx=monkey.x+dx*monkey.speed*dt, ny=monkey.y+dy*monkey.speed*dt;
@@ -301,7 +327,15 @@
       playerStart: [365, 435],
       coinPositions: [],
       goalPosition: null,
-      monkeys: [],
+      // Monos repartidos por las zonas de hierba para que el jugador
+      // tenga que explorar ambos lados de la isla y la zona inferior.
+      monkeys: [
+        { x: 265, y: 270, radius: 48 },
+        { x: 455, y: 430, radius: 42 },
+        { x: 1285, y: 250, radius: 52 },
+        { x: 1450, y: 465, radius: 48 },
+        { x: 865, y: 790, radius: 58 }
+      ],
       trees: [
         [350, 145], [585, 145], [1260, 145], [1510, 250],
         [255, 660], [520, 720], [1255, 720], [1535, 625]
@@ -363,13 +397,8 @@
       x: config.goalPosition[0], y: config.goalPosition[1],
       animation: GameSprites.create("star", "idle"), radius: 38
     } : null;
-    monkeys = config.monkeys.map((p, index) => ({
-      id: index, x: p.x, y: p.y, homeX: p.x, homeY: p.y,
-      patrolRadius: p.radius, angle: index * 1.7, state: "patrol",
-      direction: "front", flipX: false, speed: 122, detectRadius: 255,
-      contactRadius: 39, animation: GameSprites.create("monkey", "walkFront"),
-      hitPlayerCooldown: 0, attackHit: false, defeatedTimer: 0, coinDropped: false
-    }));
+    starSpawned = Boolean(config.goalPosition);
+    monkeys = config.monkeys.map((p, index) => createMonkey(p, index));
     trees = config.trees.map(([x, y]) => ({
       x, y, width: 124, height: 126, radius: 23,
       animation: GameSprites.create("tree", "idle")
@@ -380,13 +409,61 @@
     }));
   }
 
+  function spawnRockReward(rock) {
+    const roll = Math.random();
+
+    // Probabilidades: 55% moneda, 30% mono y 15% estrella.
+    // Una vez generada la estrella, las siguientes rocas solo dan
+    // monedas (65%) o monos (35%).
+    if (!starSpawned && roll >= 0.85) {
+      goal = {
+        x: rock.x,
+        y: rock.y - 8,
+        animation: GameSprites.create("star", "idle"),
+        radius: 38
+      };
+      starSpawned = true;
+      setStatus("¡Ha aparecido la estrella! Encuéntrala y tócala para completar el nivel.");
+      return;
+    }
+
+    if (roll < (starSpawned ? 0.65 : 0.55)) {
+      coins.push({
+        x: rock.x,
+        y: rock.y - 12,
+        collected: false,
+        dropped: true,
+        animation: GameSprites.create("coin", "spin"),
+        radius: 25
+      });
+      setStatus("¡La roca ha soltado una moneda!");
+      return;
+    }
+
+    // El mono aparece junto a la roca, buscando una posición libre.
+    const offsets = [
+      [58, 0], [-58, 0], [0, 58], [0, -58],
+      [78, 42], [-78, 42], [78, -42], [-78, -42]
+    ];
+    const spawnPoint = offsets
+      .map(([dx, dy]) => ({ x: rock.x + dx, y: rock.y + dy }))
+      .find(point => canStandAt(point.x, point.y)) || { x: rock.x, y: rock.y };
+
+    const monkey = createMonkey(
+      { x: spawnPoint.x, y: spawnPoint.y, radius: 48 },
+      monkeys.length
+    );
+    monkeys.push(monkey);
+    setStatus("¡Cuidado! ¡Ha salido un mono de la roca!");
+  }
+
   function updateRocks(dt) {
     for (const rock of rocks) {
       if (rock.state !== "breaking") continue;
       rock.animation.update(dt);
       if (rock.animation.isFinished) {
         rock.state = "destroyed";
-        setStatus("¡Roca destruida! Ya puedes pasar.");
+        spawnRockReward(rock);
       }
     }
   }
