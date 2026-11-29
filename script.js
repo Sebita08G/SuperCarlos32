@@ -312,34 +312,40 @@
       // Zonas de tierra transitables: parte superior, inferior y laterales
       // rodeando el lago, además del puente central.
       walkableAreas: [
+        // Isla superior: se sigue el contorno exterior y la orilla norte
+        // del lago, dejando el agua completamente fuera de la zona transitable.
         [
-          [190, 250], [185, 165], [285, 75], [415, 35], [545, 70],
-          [650, 120], [740, 165], [835, 170], [930, 145], [1035, 105],
-          [1150, 90], [1290, 105], [1450, 145], [1590, 190], [1675, 250],
-          [1700, 305], [1600, 340], [1500, 315], [1370, 292], [1250, 295],
-          [1140, 330], [1050, 350], [990, 340], [950, 305], [900, 255],
-          [840, 225], [760, 210], [700, 240], [660, 290], [620, 330],
-          [520, 330], [420, 315], [310, 350], [230, 330]
+          [195, 280], [185, 215], [220, 155], [295, 90], [390, 42],
+          [500, 42], [590, 82], [680, 125], [770, 145], [850, 135],
+          [940, 105], [1030, 78], [1150, 72], [1270, 90], [1400, 120],
+          [1510, 170], [1580, 220], [1605, 280], [1585, 320], [1520, 330],
+          [1450, 320], [1370, 305], [1290, 305], [1210, 325], [1140, 350],
+          [1080, 355], [1045, 340], [1015, 305], [990, 265], [960, 225],
+          [920, 195], [870, 175], [820, 170], [770, 170], [730, 185],
+          [695, 210], [665, 245], [645, 285], [620, 320], [585, 340],
+          [520, 340], [450, 350], [370, 350], [290, 330], [225, 310]
         ],
+        // Camino de la izquierda: conecta la isla superior con la inferior.
         [
-          [570, 520], [650, 570], [720, 640], [800, 690], [900, 720],
-          [1000, 710], [1100, 680], [1200, 680], [1300, 700], [1400, 760],
-          [1520, 780], [1630, 730], [1700, 650], [1720, 560], [1680, 490],
-          [1600, 455], [1500, 440], [1370, 435], [1230, 430], [1110, 435],
-          [1020, 450], [970, 480], [930, 540], [900, 590], [840, 620],
-          [780, 610], [720, 570], [660, 540], [600, 510]
+          [100, 270], [180, 260], [225, 330], [240, 420], [225, 500],
+          [185, 585], [145, 635], [105, 615], [80, 550], [70, 470], [75, 380]
         ],
+        // Isla inferior: sigue la orilla del lago y el contorno interior de la costa.
         [
-          [30, 270], [80, 210], [160, 175], [245, 230], [300, 300],
-          [340, 370], [360, 435], [330, 510], [280, 590], [200, 680],
-          [120, 690], [60, 625], [25, 540], [20, 420]
+          [560, 500], [620, 535], [680, 580], [740, 625], [820, 660],
+          [900, 675], [980, 660], [1040, 625], [1090, 580], [1130, 530],
+          [1190, 490], [1280, 455], [1400, 445], [1480, 465], [1530, 525],
+          [1580, 620], [1550, 710], [1480, 780], [1380, 830], [1280, 860],
+          [1150, 875], [950, 880], [750, 870], [560, 850], [400, 820],
+          [270, 770], [180, 700], [215, 650], [290, 600], [380, 550], [470, 515]
         ],
+        // Camino de la derecha: también permite rodear el lago por el exterior.
         [
-          [1440, 260], [1520, 230], [1600, 240], [1680, 300],
-          [1720, 380], [1725, 480], [1680, 570], [1610, 600],
-          [1550, 540], [1510, 470], [1490, 390], [1440, 330]
+          [1470, 325], [1565, 330], [1610, 385], [1620, 465],
+          [1590, 540], [1545, 555], [1505, 510], [1485, 440]
         ],
-        [[735, 345], [970, 345], [970, 435], [735, 435]]
+        // Tablas del puente central. Es el único paso directo entre ambas islas.
+        [[715, 360], [915, 360], [915, 455], [715, 455]]
       ]
     }
   };
@@ -391,12 +397,22 @@
       if (rock.state !== "intact") continue;
       const dx = rock.x - player.x;
       const dy = rock.y - player.y;
-      if (Math.hypot(dx, dy) > 112) continue;
-      let inFront = false;
-      if (player.direction === "front") inFront = dy >= -12 && Math.abs(dx) < 82;
-      else if (player.direction === "back") inFront = dy <= 12 && Math.abs(dx) < 82;
-      else inFront = player.facingLeft ? dx <= 15 : dx >= -15;
-      if (!inFront) continue;
+      let forwardDistance;
+      let lateralDistance;
+      if (player.direction === "front") {
+        forwardDistance = dy;
+        lateralDistance = Math.abs(dx);
+      } else if (player.direction === "back") {
+        forwardDistance = -dy;
+        lateralDistance = Math.abs(dx);
+      } else {
+        forwardDistance = player.facingLeft ? -dx : dx;
+        lateralDistance = Math.abs(dy);
+      }
+
+      // El golpe solo alcanza lo que está delante del jugador, no objetos
+      // que estén a su lado o detrás de él.
+      if (forwardDistance < -12 || forwardDistance > 112 || lateralDistance > 62) continue;
       rock.state = "breaking";
       rock.animation.setAnimation("destroy", true);
       setStatus("¡Has golpeado una roca!");
@@ -786,6 +802,15 @@
     loading.textContent = "Cargando stage " + currentStage + "...";
     loading.classList.remove("hidden");
     map.onload = () => {
+      // Stage 2 usa la proporción nativa de su mapa (1672 × 941 en el arte actual).
+      // El canvas se adapta al recurso para que colisiones y coordenadas coincidan
+      // con los píxeles visibles, sin estirar la isla.
+      if (currentStage === 2) {
+        WORLD.width = map.naturalWidth;
+        WORLD.height = map.naturalHeight;
+        canvas.width = WORLD.width;
+        canvas.height = WORLD.height;
+      }
       mapReady = true;
       configureLevelEntities(STAGE_CONFIGS[currentStage]);
       player.x = activeLevelConfig.playerStart[0];
