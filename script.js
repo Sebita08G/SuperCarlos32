@@ -28,6 +28,7 @@
   doorSheet.onload = markDoorAssetLoaded;
   dialogueBubble.onload = markDoorAssetLoaded;
   doorCoinImage.onload = markDoorAssetLoaded;
+  doorCoinImage.onerror = markDoorAssetLoaded;
   doorSheet.onerror = dialogueBubble.onerror = () => {
     loading.textContent = "No se pudieron cargar los recursos de las puertas.";
   };
