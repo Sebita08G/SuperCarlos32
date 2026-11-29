@@ -412,10 +412,17 @@
   function spawnRockReward(rock) {
     const roll = Math.random();
 
-    // Probabilidades: 55% moneda, 30% mono y 15% estrella.
-    // Una vez generada la estrella, las siguientes rocas solo dan
-    // monedas (65%) o monos (35%).
-    if (!starSpawned && roll >= 0.85) {
+    // Contamos también las rocas que ya están rompiéndose: si varias se
+    // destruyen casi a la vez, ninguna puede saltarse la garantía.
+    const unresolvedRocks = rocks.filter(candidate =>
+      candidate.state === "intact" || candidate.state === "breaking"
+    ).length;
+    const isLastAvailableRock = unresolvedRocks === 0;
+
+    // Antes de la última roca: 55% moneda, 30% mono y 15% estrella.
+    // Si la estrella aún no ha aparecido, la última roca disponible
+    // SIEMPRE la contiene. Así el objetivo nunca puede quedar inaccesible.
+    if (!starSpawned && (roll >= 0.85 || isLastAvailableRock)) {
       goal = {
         x: rock.x,
         y: rock.y - 8,
