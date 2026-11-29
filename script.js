@@ -326,6 +326,14 @@
     }
   }
 
+  function isPlayerTouchingDoor(door) {
+    // player.x/y representa los pies; comprobar el contacto contra el
+    // rectángulo visible de la puerta evita depender de su centro exacto.
+    const dx = Math.max(0, Math.abs(player.x - door.x) - door.width / 2);
+    const dy = Math.max(0, Math.abs(player.y - door.y) - door.height / 2);
+    return Math.hypot(dx, dy) <= FOOTPRINT_RADIUS + 18;
+  }
+
   function updateDoors(dt) {
     if (doorCoinAnimation) doorCoinAnimation.update(dt);
     for (const door of doors) {
@@ -336,9 +344,8 @@
         continue;
       }
       if (door.state !== "closed") continue;
-      const distance=Math.hypot(player.x-door.x,player.y-door.y);
-      // Abrir automáticamente al tocar la puerta.
-      if (distance<74) {
+      // Abrir automáticamente cuando la huella del jugador toca la puerta.
+      if (isPlayerTouchingDoor(door)) {
         if (collectedCoins>=door.cost) {
           collectedCoins-=door.cost;door.state="opening";door.timer=0;door.frame=0;
           setStatus("Has pagado "+door.cost+" monedas. ¡Abriendo puerta!");
@@ -933,8 +940,8 @@
         player.frame = (player.frame + 1) % 3;
         player.frameTimer -= 0.13;
       }
-      updateDoors(dt);
       updateCoinsAndGoal(dt);
+      updateDoors(dt);
       monkeys.forEach(monkey => updateMonkey(monkey, dt));
       return;
     }
@@ -997,8 +1004,8 @@
     }
 
     attackHitsRock();
-    updateDoors(dt);
     updateCoinsAndGoal(dt);
+    updateDoors(dt);
     monkeys.forEach(monkey => updateMonkey(monkey, dt));
   }
 
