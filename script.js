@@ -23,10 +23,11 @@
   let doorAssetsLoaded = 0;
   function markDoorAssetLoaded() {
     doorAssetsLoaded++;
-    if (doorAssetsLoaded === 2) { doorAssetsReady = true; tryStartGame(); }
+    if (doorAssetsLoaded === 3) { doorAssetsReady = true; tryStartGame(); }
   }
   doorSheet.onload = markDoorAssetLoaded;
   dialogueBubble.onload = markDoorAssetLoaded;
+  doorCoinImage.onload = markDoorAssetLoaded;
   doorSheet.onerror = dialogueBubble.onerror = () => {
     loading.textContent = "No se pudieron cargar los recursos de las puertas.";
   };
