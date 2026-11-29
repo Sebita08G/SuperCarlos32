@@ -225,7 +225,7 @@
       if (Math.hypot(player.x - coin.x, player.y - coin.y) < 43) {
         coin.collected = true;
         collectedCoins++;
-        setStatus("Monedas: " + collectedCoins + " / " + coins.length);
+        setStatus("Monedas: " + collectedCoins);
       }
     }
     goal?.animation?.update(dt);
@@ -356,7 +356,7 @@
     ctx.fillStyle = "#fff4cf";
     ctx.font = "bold 25px Nunito, sans-serif";
     ctx.textBaseline = "middle";
-    ctx.fillText("Monedas: " + collectedCoins + "/" + coins.length, 38, 47);
+    ctx.fillText("Monedas: " + collectedCoins, 38, 47);
     ctx.fillText("Vidas: " + "♥".repeat(playerHealth) + "♡".repeat(3 - playerHealth), 38, 96);
     ctx.restore();
   }
@@ -472,8 +472,8 @@
       trees: [[610,90],[930,115],[350,610],[1280,620],[520,840],[1090,850]],
       rocks: [[600,225],[880,230],[250,760],[500,880],[1120,760],[1390,820]],
       doors: [
-        {x:600,y:565,angle:-0.42,cost:5},
-        {x:940,y:565,angle:0.42,cost:8}
+        {x:600,y:565,angle:1.0,cost:5},
+        {x:940,y:565,angle:-1.0,cost:8}
       ],
       walkableAreas: [
         [[500,275],[480,220],[500,155],[550,85],[625,35],[715,12],[805,25],[895,70],[970,140],[1010,205],[1000,265],[950,310],[865,335],[770,340],[675,330],[575,315]],
