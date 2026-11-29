@@ -16,6 +16,30 @@
   const spriteSheet = new Image();
   spriteSheet.src = "images/player/player.png";
 
+  const doorSheet = new Image();
+  const dialogueBubble = new Image();
+  const doorCoinImage = new Image();
+  let doorAssetsReady = false;
+  let doorAssetsLoaded = 0;
+  function markDoorAssetLoaded() {
+    doorAssetsLoaded++;
+    if (doorAssetsLoaded === 2) { doorAssetsReady = true; tryStartGame(); }
+  }
+  doorSheet.onload = markDoorAssetLoaded;
+  dialogueBubble.onload = markDoorAssetLoaded;
+  doorSheet.onerror = dialogueBubble.onerror = () => {
+    loading.textContent = "No se pudieron cargar los recursos de las puertas.";
+  };
+  doorSheet.src = "images/items/door.png";
+  dialogueBubble.src = "images/items/dialogue.png";
+  doorCoinImage.src = "images/items/coin.png";
+  const DOOR_FRAMES = [
+    {x:46,y:347,width:448,height:358},
+    {x:557,y:347,width:179,height:358},
+    {x:808,y:347,width:183,height:358},
+    {x:1049,y:347,width:455,height:357}
+  ];
+
   // Spritesheet: 9 columnas (3 frames por orientación) × 5 filas.
   // Orientaciones: frontal 0-2, lateral 3-5, espalda 6-8.
   const SHEET = {
@@ -102,6 +126,7 @@
   let spritesReady = false;
   let trees = [];
   let rocks = [];
+  let doors = [];
 
   function setStatus(message) {
     status.textContent = message;
@@ -263,10 +288,59 @@
       if (!coin.collected) coin.animation.draw(ctx, coin.x - 41, coin.y - 41, 82, 82);
     }
     if (goal) goal.animation.draw(ctx, goal.x - 53, goal.y - 53, 106, 106);
+    for (const door of doors) drawDoor(door);
     for (const monkey of monkeys) {
       if (monkey.state !== "defeated" || !monkey.animation.isFinished) {
         monkey.animation.draw(ctx, monkey.x - 44, monkey.y - 47, 88, 94, {flipX:monkey.flipX});
       }
+    }
+  }
+
+  function drawDoor(door) {
+    if (!doorAssetsReady) return;
+    const frame = DOOR_FRAMES[door.frame];
+    const scale = Math.min(door.width / frame.width, door.height / frame.height);
+    const w = frame.width * scale, h = frame.height * scale;
+    ctx.save();
+    ctx.translate(door.x, door.y);
+    ctx.rotate(door.angle);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(doorSheet,frame.x,frame.y,frame.width,frame.height,-w/2,-h/2,w,h);
+    ctx.restore();
+    if (door.state === "closed" && Math.hypot(player.x-door.x,player.y-door.y)<155) {
+      const bw=112,bh=82,bx=door.x-bw/2,by=door.y-132;
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(dialogueBubble,bx,by,bw,bh);
+      if (doorCoinImage.complete && doorCoinImage.naturalWidth) {
+        ctx.drawImage(doorCoinImage,0,0,doorCoinImage.naturalWidth/5,doorCoinImage.naturalHeight,
+          door.x-30,door.y-104,27,27);
+      }
+      ctx.fillStyle="#51270e";ctx.font="bold 25px Nunito, sans-serif";
+      ctx.textAlign="left";ctx.textBaseline="middle";
+      ctx.fillText(String(door.cost),door.x+2,door.y-90);
+      ctx.restore();
+    }
+  }
+
+  function updateDoors(dt) {
+    for (const door of doors) {
+      if (door.state === "opening") {
+        door.timer += dt;
+        door.frame = Math.min(3,Math.floor(door.timer/0.18));
+        if (door.timer >= 0.54) { door.frame=3;door.state="open";setStatus("¡Puerta abierta! Ya puedes cruzar."); }
+        continue;
+      }
+      if (door.state !== "closed") continue;
+      const distance=Math.hypot(player.x-door.x,player.y-door.y);
+      if (distance<56) {
+        if (collectedCoins>=door.cost) {
+          collectedCoins-=door.cost;door.state="opening";door.timer=0;door.frame=0;
+          setStatus("Has pagado "+door.cost+" monedas. ¡Abriendo puerta!");
+        } else if (!door.warned) {
+          door.warned=true;setStatus("Necesitas "+door.cost+" monedas para abrir esta puerta.");
+        }
+      } else door.warned=false;
     }
   }
 
@@ -379,6 +453,37 @@
           [570,530],[585,510],[615,495],[650,485],[680,470]
         ]
       ]
+    },
+    3: {
+      map: "images/stages/stage%203.png",
+      playerStart: [768,500],
+      coinPositions: [
+        [680,445],[750,430],[820,445],[730,510],
+        [585,110],[690,70],[820,95],[930,145],
+        [560,205],[690,250],[850,260],[960,220],
+        [350,700],[1180,700],[1300,820],[230,820]
+      ],
+      goalPosition: null,
+      monkeys: [
+        {x:620,y:145,radius:42},{x:900,y:170,radius:46},
+        {x:300,y:720,radius:48},{x:1240,y:730,radius:48}
+      ],
+      trees: [[610,90],[930,115],[350,610],[1280,620],[520,840],[1090,850]],
+      rocks: [[600,225],[880,230],[250,760],[500,880],[1120,760],[1390,820]],
+      doors: [
+        {x:600,y:565,angle:-0.42,cost:5},
+        {x:940,y:565,angle:0.42,cost:8}
+      ],
+      walkableAreas: [
+        [[500,275],[480,220],[500,155],[550,85],[625,35],[715,12],[805,25],[895,70],[970,140],[1010,205],[1000,265],[950,310],[865,335],[770,340],[675,330],[575,315]],
+        [[18,710],[35,620],[100,545],[195,500],[295,490],[405,505],[520,540],[610,600],[660,680],[680,775],[650,865],[580,930],[480,965],[365,970],[250,945],[145,900],[65,830]],
+        [[890,710],[905,625],[970,555],[1070,510],[1180,495],[1300,505],[1410,545],[1490,610],[1520,705],[1520,805],[1480,875],[1400,930],[1300,965],[1180,965],[1070,935],[980,880],[920,805]],
+        [[645,425],[675,390],[725,375],[810,375],[860,400],[890,445],[890,505],[860,550],[805,575],[730,575],[675,550],[640,500]],
+        [[710,255],[820,255],[820,420],[710,420]],
+        [[480,520],[665,445],[715,515],[520,625]],
+        [[820,515],[870,445],[1060,535],[1025,625]]
+      ],
+      blockedAreas: []
     }
   };
 
@@ -406,6 +511,11 @@
     rocks = config.rocks.map(([x, y]) => ({
       x, y, width: 78, height: 72, radius: 27,
       state: "intact", animation: GameSprites.create("rock", "idle")
+    }));
+    doors = (config.doors || []).map((d, index) => ({
+      id:index, x:d.x, y:d.y, angle:d.angle || 0, cost:d.cost,
+      radius:43, state:"closed", frame:0, timer:0, warned:false,
+      width:116, height:100
     }));
   }
 
@@ -709,7 +819,9 @@
       rock.state !== "destroyed" &&
       Math.hypot(x - rock.x, y - rock.y) < rock.radius + FOOTPRINT_RADIUS
     );
-    return !blockedByRock;
+    if (blockedByRock) return false;
+    return !doors.some(door => door.state !== "open" &&
+      Math.hypot(x-door.x,y-door.y)<door.radius+FOOTPRINT_RADIUS);
   }
 
   function getFrameColumn() {
@@ -806,6 +918,7 @@
         player.frame = (player.frame + 1) % 3;
         player.frameTimer -= 0.13;
       }
+      updateDoors(dt);
       updateCoinsAndGoal(dt);
       monkeys.forEach(monkey => updateMonkey(monkey, dt));
       return;
@@ -869,6 +982,7 @@
     }
 
     attackHitsRock();
+    updateDoors(dt);
     updateCoinsAndGoal(dt);
     monkeys.forEach(monkey => updateMonkey(monkey, dt));
   }
@@ -890,15 +1004,10 @@
     loading.textContent = "Cargando stage " + currentStage + "...";
     loading.classList.remove("hidden");
     map.onload = () => {
-      // Stage 2 usa la proporción nativa de su mapa (1672 × 941 en el arte actual).
-      // El canvas se adapta al recurso para que colisiones y coordenadas coincidan
-      // con los píxeles visibles, sin estirar la isla.
-      if (currentStage === 2) {
-        WORLD.width = map.naturalWidth;
-        WORLD.height = map.naturalHeight;
-        canvas.width = WORLD.width;
-        canvas.height = WORLD.height;
-      }
+      WORLD.width = map.naturalWidth;
+      WORLD.height = map.naturalHeight;
+      canvas.width = WORLD.width;
+      canvas.height = WORLD.height;
       mapReady = true;
       configureLevelEntities(STAGE_CONFIGS[currentStage]);
       player.x = activeLevelConfig.playerStart[0];
@@ -1002,13 +1111,17 @@
   window.addEventListener("blur", () => keys.clear());
 
   map.onload = () => {
+    WORLD.width = map.naturalWidth;
+    WORLD.height = map.naturalHeight;
+    canvas.width = WORLD.width;
+    canvas.height = WORLD.height;
     mapReady = true;
     tryStartGame();
   };
 
 
   function tryStartGame() {
-    if (!mapReady || !spriteReady || !spritesReady || window.__gameLoopStarted) return;
+    if (!mapReady || !spriteReady || !spritesReady || !doorAssetsReady || window.__gameLoopStarted) return;
     window.__gameLoopStarted = true;
     loading.classList.add("hidden");
     requestAnimationFrame(loop);
