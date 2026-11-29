@@ -292,7 +292,8 @@
       monkeys: LEVEL.monkeys,
       trees: [],
       rocks: [],
-      walkableAreas
+      walkableAreas,
+      blockedAreas: []
     },
     2: {
       map: "images/stages/stage%202.png",
@@ -311,64 +312,49 @@
       ],
       // Zonas de tierra transitables: parte superior, inferior y laterales
       // rodeando el lago, además del puente central.
-      walkableAreas: [
-        // Isla superior: se sigue el contorno exterior y la orilla norte
-        // del lago, dejando el agua completamente fuera de la zona transitable.
+      // Un único contorno interior para toda la isla.
+      walkableAreas: [[
+        [170,190],[185,135],[235,85],[310,45],[390,30],[450,48],
+        [490,90],[555,110],[620,85],[680,45],[745,28],[815,42],
+        [875,68],[930,55],[985,35],[1055,35],[1120,55],[1170,90],
+        [1225,115],[1280,95],[1350,90],[1425,110],[1500,145],
+        [1560,195],[1585,255],[1565,305],[1595,360],[1610,420],
+        [1590,480],[1565,520],[1590,585],[1580,650],[1550,710],
+        [1505,755],[1440,790],[1370,815],[1300,820],[1235,795],
+        [1170,785],[1100,790],[1035,810],[965,830],[890,845],
+        [815,850],[745,845],[680,855],[610,835],[540,830],
+        [475,850],[405,855],[345,835],[300,795],[245,785],
+        [195,755],[150,710],[120,655],[85,590],[70,530],
+        [70,475],[90,420],[80,355],[55,295],[55,240],[105,205]
+      ]],
+      // Dos zonas de agua excluidas. El espacio entre ellas es el puente.
+      blockedAreas: [
         [
-          [195, 280], [185, 215], [220, 155], [295, 90], [390, 42],
-          [500, 42], [590, 82], [680, 125], [770, 145], [850, 135],
-          [940, 105], [1030, 78], [1150, 72], [1270, 90], [1400, 120],
-          [1510, 170], [1580, 220], [1605, 280], [1585, 320], [1520, 330],
-          [1450, 320], [1370, 305], [1290, 305], [1210, 325], [1140, 350],
-          [1080, 355], [1045, 340], [1015, 305], [990, 265], [960, 225],
-          [920, 195], [870, 175], [820, 170], [770, 170], [730, 185],
-          [695, 210], [665, 245], [645, 285], [620, 320], [585, 340],
-          [520, 340], [450, 350], [370, 350], [290, 330], [225, 310]
+          [590,330],[615,300],[650,280],[660,250],[690,225],
+          [720,210],[760,210],[790,230],[825,240],[855,225],
+          [890,230],[920,250],[940,280],[970,295],[1010,295],
+          [1045,310],[1070,335],[1085,370],[1085,385],
+          [920,385],[710,385],[700,365],[675,350],[640,345],[610,340]
         ],
-        // Camino de la izquierda: conecta la isla superior con la inferior.
         [
-          [100, 270], [180, 260], [225, 330], [240, 420], [225, 500],
-          [185, 585], [145, 635], [105, 615], [80, 550], [70, 470], [75, 380]
-        ],
-        // Corredor de hierba entre los dos lagos por el lado izquierdo.
-        // Incluye el punto de inicio del jugador (365, 435).
-        [
-          [220, 325], [370, 340], [490, 350], [585, 395], [650, 455],
-          [600, 500], [520, 520], [440, 545], [360, 585], [285, 620],
-          [215, 650], [225, 565], [245, 490], [250, 420]
-        ],
-        // Isla inferior: sigue la orilla del lago y el contorno interior de la costa.
-        [
-          [560, 500], [620, 535], [680, 580], [740, 625], [820, 660],
-          [900, 675], [980, 660], [1040, 625], [1090, 580], [1130, 530],
-          [1190, 490], [1280, 455], [1400, 445], [1480, 465], [1530, 525],
-          [1580, 620], [1550, 710], [1480, 780], [1380, 830], [1280, 860],
-          [1150, 875], [950, 880], [750, 870], [560, 850], [400, 820],
-          [270, 770], [180, 700], [215, 650], [290, 600], [380, 550], [470, 515]
-        ],
-        // Corredor de hierba entre los dos lagos por el lado derecho.
-        [
-          [1040, 350], [1140, 345], [1240, 320], [1370, 305],
-          [1480, 320], [1510, 370], [1490, 430], [1400, 445],
-          [1280, 455], [1190, 490], [1130, 530], [1080, 570],
-          [1035, 535], [1010, 475], [1000, 410]
-        ],
-        // Camino de la derecha: también permite rodear el lago por el exterior.
-        [
-          [1470, 325], [1565, 330], [1610, 385], [1620, 465],
-          [1590, 540], [1545, 555], [1505, 510], [1485, 440]
-        ],
-        // Tablas del puente central. Es el único paso directo entre ambas islas.
-        [[715, 360], [915, 360], [915, 455], [715, 455]]
+          [710,450],[920,450],[935,475],[965,500],[1000,520],
+          [1040,540],[1080,565],[1110,590],[1125,615],[1110,640],
+          [1080,660],[1045,680],[1005,695],[965,710],[925,715],
+          [885,705],[845,690],[810,670],[775,650],[740,630],
+          [710,610],[680,590],[650,575],[620,565],[590,550],
+          [570,530],[585,510],[615,495],[650,485],[680,470]
+        ]
       ]
     }
   };
 
   let activeLevelConfig = STAGE_CONFIGS[1];
+  let blockedAreas = [];
 
   function configureLevelEntities(config) {
     activeLevelConfig = config;
     walkableAreas = config.walkableAreas;
+    blockedAreas = config.blockedAreas || [];
     coins = config.coinPositions.map(([x, y]) => ({
       x, y, collected: false, animation: GameSprites.create("coin", "spin"),
       radius: 25, dropped: false
@@ -619,12 +605,16 @@
   }
 
   function canStandAt(x, y) {
-    // Se comprueba la huella sobre tierra y se bloquean árboles y rocas
-    // tanto para el jugador como para cualquier enemigo que use esta función.
+    // La huella completa debe quedar dentro de la isla y fuera de los lagos.
     const insideLand = FOOTPRINT_SAMPLES.every(([ox, oy]) =>
       walkableAreas.some(area => pointInPolygon(x + ox, y + oy, area))
     );
     if (!insideLand) return false;
+
+    const outsideWater = FOOTPRINT_SAMPLES.every(([ox, oy]) =>
+      blockedAreas.every(area => !pointInPolygon(x + ox, y + oy, area))
+    );
+    if (!outsideWater) return false;
 
     const blockedByTree = trees.some(tree =>
       Math.hypot(x - tree.x, y - (tree.y - 20)) < tree.radius + FOOTPRINT_RADIUS
