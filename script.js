@@ -106,6 +106,18 @@
     };
   }
 
+  function createDragon(p, index = dragons.length) {
+    return {
+      id:index, x:p.x, y:p.y, homeX:p.x, homeY:p.y,
+      patrolRadius:p.radius ?? 72, angle:index * 2.1,
+      state:"patrol", returnState:"chase", direction:"front", flipX:false,
+      speed:122, detectRadius:330, contactRadius:46,
+      animation:GameSprites.create("dragon","walkFront"),
+      attackCooldown:1.0, attackTimer:0, hitPlayerCooldown:0,
+      attackHit:false, defeatedTimer:0
+    };
+  }
+
   let monkeys = LEVEL.monkeys.map((p, index) => ({
     id:index,x:p.x,y:p.y,homeX:p.x,homeY:p.y,patrolRadius:p.radius,angle:index*1.7,
     state:"patrol",direction:"front",flipX:false,speed:122,detectRadius:255,contactRadius:39,
@@ -126,6 +138,8 @@
   let trees = [];
   let rocks = [];
   let doors = [];
+  let dragons = [];
+  let fireballs = [];
 
   function setStatus(message) {
     status.textContent = message;
@@ -213,6 +227,7 @@
     player.frameTimer = 0;
     // Todos los enemigos activos ejecutan su animación de derrota.
     monkeys.forEach(startMonkeyDefeat);
+    dragons.forEach(startDragonDefeat);
     setStatus("¡Nivel " + currentStage + " completado!");
   }
 
@@ -273,6 +288,159 @@
     const desired=enemyWalkAnimation(monkey); if(monkey.animation.animationName!==desired) monkey.animation.setAnimation(desired);
     attackHitsMonkey();
   }
+
+  function startDragonDefeat(dragon) {
+    if (dragon.state === "defeated") return;
+    dragon.state = "defeated";
+    dragon.animation.setAnimation("defeated", true);
+    dragon.defeatedTimer = 0;
+    setStatus("¡Has derrotado al dragón!");
+  }
+
+  function shootDragonFireball(dragon) {
+    // El dragón dispara en horizontal o vertical, según la posición del jugador.
+    const dx = player.x - dragon.x;
+    const dy = player.y - dragon.y;
+    let vx = 0, vy = 0;
+    if (Math.abs(dx) >= Math.abs(dy)) vx = dx < 0 ? -1 : 1;
+    else vy = dy < 0 ? -1 : 1;
+
+    fireballs.push({
+      x:dragon.x + vx * 38,
+      y:dragon.y - 12 + vy * 38,
+      vx:vx * 310, vy:vy * 310, life:4.2, radius:23,
+      animation:GameSprites.create("fireball","fly")
+    });
+  }
+
+  function attackHitsDragon(dragon) {
+    if (!player.attacking || dragon.state === "defeated" || dragon.attackHit) return;
+    const dx = dragon.x - player.x, dy = dragon.y - player.y;
+    if (Math.hypot(dx,dy) > 118) return;
+    let inFront = false;
+    if (player.direction === "front") inFront = dy >= -12 && Math.abs(dx) < 88;
+    else if (player.direction === "back") inFront = dy <= 12 && Math.abs(dx) < 88;
+    else inFront = player.facingLeft ? dx <= 15 : dx >= -15;
+    if (inFront) {
+      dragon.attackHit = true;
+      startDragonDefeat(dragon);
+    }
+  }
+
+  function updateDragon(dragon, dt) {
+    dragon.animation.update(dt);
+    if (dragon.state === "defeated") {
+      dragon.defeatedTimer += dt;
+      return;
+    }
+    dragon.attackCooldown = Math.max(0, dragon.attackCooldown - dt);
+    dragon.hitPlayerCooldown = Math.max(0, dragon.hitPlayerCooldown - dt);
+
+    if (dragon.state === "attacking") {
+      dragon.attackTimer -= dt;
+      attackHitsDragon(dragon);
+      if (dragon.attackTimer <= 0 && dragon.state !== "defeated") {
+        dragon.state = dragon.returnState;
+        const walkClip = enemyWalkAnimation(dragon);
+        dragon.animation.setAnimation(walkClip);
+      }
+      return;
+    }
+
+    const dxToPlayer = player.x - dragon.x;
+    const dyToPlayer = player.y - dragon.y;
+    const distance = Math.hypot(dxToPlayer,dyToPlayer);
+    if (dragon.state === "patrol" && distance < dragon.detectRadius) {
+      dragon.state = "chase";
+      setStatus("¡El dragón te ha detectado!");
+    } else if (dragon.state === "chase" && distance > dragon.detectRadius * 1.45) {
+      dragon.state = "patrol";
+    }
+
+    if (dragon.state === "patrol") {
+      dragon.angle += dt * 0.9;
+      const tx = dragon.homeX + Math.cos(dragon.angle) * dragon.patrolRadius;
+      const ty = dragon.homeY + Math.sin(dragon.angle) * dragon.patrolRadius;
+      const dx = tx - dragon.x, dy = ty - dragon.y;
+      const length = Math.hypot(dx,dy) || 1;
+      const step = Math.min(length, dragon.speed * 0.72 * dt);
+      const nx = dragon.x + dx / length * step;
+      const ny = dragon.y + dy / length * step;
+      if (canStandAt(nx,dragon.y)) dragon.x = nx;
+      if (canStandAt(dragon.x,ny)) dragon.y = ny;
+      updateEnemyFacing(dragon,dx,dy);
+    } else if (dragon.state === "chase" && distance > 1) {
+      const dx = dxToPlayer / distance, dy = dyToPlayer / distance;
+      const nx = dragon.x + dx * dragon.speed * dt;
+      const ny = dragon.y + dy * dragon.speed * dt;
+      if (canStandAt(nx,dragon.y)) dragon.x = nx;
+      if (canStandAt(dragon.x,ny)) dragon.y = ny;
+      updateEnemyFacing(dragon,dx,dy);
+    }
+
+    const contact = Math.hypot(player.x-dragon.x,player.y-dragon.y);
+    if (contact < dragon.contactRadius && dragon.hitPlayerCooldown <= 0 &&
+        damageCooldown <= 0 && !victory) {
+      playerHealth = Math.max(0,playerHealth-1);
+      damageCooldown = 1.25;
+      dragon.hitPlayerCooldown = 1.25;
+      receivePlayerDamage(dragon.x,dragon.y);
+      setStatus(playerHealth > 0
+        ? "¡El dragón te ha golpeado! Vidas: " + playerHealth
+        : "¡Te has quedado sin vidas! Recarga el nivel para intentarlo de nuevo.");
+      if (playerHealth <= 0) {
+        gameOver = true; player.moving = false;
+        player.attacking = false; player.damageTimer = 0;
+      }
+    }
+
+    // Dispara a distancia cuando tiene línea de ataque y termina el enfriamiento.
+    if (dragon.state === "chase" && distance < dragon.detectRadius * 0.95 &&
+        distance > 105 && dragon.attackCooldown <= 0) {
+      dragon.returnState = dragon.state;
+      dragon.state = "attacking";
+      dragon.attackTimer = 0.48;
+      dragon.attackCooldown = 1.9;
+      dragon.animation.setAnimation(
+        dragon.direction === "side" ? "attackSide" : "attackFront", true
+      );
+      shootDragonFireball(dragon);
+    } else {
+      const desired = enemyWalkAnimation(dragon);
+      if (dragon.animation.animationName !== desired) dragon.animation.setAnimation(desired);
+    }
+    attackHitsDragon(dragon);
+  }
+
+  function updateFireballs(dt) {
+    for (let i = fireballs.length - 1; i >= 0; i--) {
+      const ball = fireballs[i];
+      ball.animation.update(dt);
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.life -= dt;
+      if (Math.hypot(player.x-ball.x,player.y-ball.y) < ball.radius + FOOTPRINT_RADIUS) {
+        ball.life = 0;
+        if (damageCooldown <= 0 && !victory && !gameOver) {
+          playerHealth = Math.max(0,playerHealth-1);
+          damageCooldown = 1.25;
+          receivePlayerDamage(ball.x,ball.y);
+          setStatus(playerHealth > 0
+            ? "¡Te ha alcanzado una bola de fuego! Vidas: " + playerHealth
+            : "¡Te has quedado sin vidas! Recarga el nivel para intentarlo de nuevo.");
+          if (playerHealth <= 0) {
+            gameOver = true; player.moving = false;
+            player.attacking = false; player.damageTimer = 0;
+          }
+        }
+      }
+      if (ball.life <= 0 || ball.x < -60 || ball.y < -60 ||
+          ball.x > WORLD.width + 60 || ball.y > WORLD.height + 60) {
+        fireballs.splice(i,1);
+      }
+    }
+  }
+
   function drawWorldObjects() {
     if (!spritesReady) return;
     for (const tree of trees) {
@@ -292,6 +460,14 @@
       if (monkey.state !== "defeated" || !monkey.animation.isFinished) {
         monkey.animation.draw(ctx, monkey.x - 44, monkey.y - 47, 88, 94, {flipX:monkey.flipX});
       }
+    }
+    for (const dragon of dragons) {
+      if (dragon.state !== "defeated" || !dragon.animation.isFinished) {
+        dragon.animation.draw(ctx, dragon.x - 58, dragon.y - 65, 116, 130, {flipX:dragon.flipX});
+      }
+    }
+    for (const ball of fireballs) {
+      ball.animation.draw(ctx, ball.x - 34, ball.y - 34, 68, 68);
     }
   }
 
@@ -498,6 +674,50 @@
         [[480,520],[665,445],[715,515],[520,625]],
         [[820,515],[870,445],[1060,535],[1025,625]]
       ],
+    },
+    4: {
+      map: "images/stages/stage%204.png",
+      playerStart: [770, 735],
+      coinPositions: [
+        [230,690],[420,535],[570,835],[900,755],
+        [1090,520],[1375,810],[620,145],[980,175]
+      ],
+      goalPosition: null,
+      monkeys: [],
+      dragons: [{x:1190,y:635,radius:78}],
+      trees: [
+        [170,505],[430,455],[650,875],
+        [1010,455],[1430,630],[1270,870],
+        [575,125],[1035,155]
+      ],
+      rocks: [
+        [300,620],[555,735],[930,545],
+        [1320,755],[760,180],[980,265]
+      ],
+      // Todas las rocas pueden esconder la estrella; la última rota
+      // garantiza que el objetivo aparezca.
+      starEligibleRocks: [
+        [300,620],[555,735],[930,545],
+        [1320,755],[760,180],[980,265]
+      ],
+      walkableAreas: [
+        // Isla pequeña del norte.
+        [[445,170],[465,115],[520,65],[590,35],[680,28],[770,35],
+         [855,55],[940,45],[1030,70],[1100,115],[1145,175],
+         [1130,240],[1085,290],[1005,320],[910,325],[820,315],
+         [730,305],[640,325],[555,305],[490,265]],
+        // Isla principal.
+        [[25,650],[45,555],[105,490],[190,445],[285,420],
+         [390,420],[490,445],[590,430],[690,425],[790,435],
+         [890,430],[990,415],[1090,420],[1190,415],[1300,420],
+         [1400,450],[1480,505],[1510,585],[1510,690],
+         [1500,775],[1450,850],[1370,910],[1270,940],
+         [1160,935],[1050,910],[950,925],[850,915],
+         [750,935],[650,945],[550,920],[450,930],
+         [350,910],[250,890],[155,850],[75,790],[30,720]],
+        // Puente que conecta las dos islas.
+        [[720,265],[880,265],[880,450],[720,450]]
+      ],
       blockedAreas: []
     }
   };
@@ -519,6 +739,8 @@
     } : null;
     starSpawned = Boolean(config.goalPosition);
     monkeys = config.monkeys.map((p, index) => createMonkey(p, index));
+    dragons = (config.dragons || []).map((p, index) => createDragon(p, index));
+    fireballs = [];
     trees = config.trees.map(([x, y]) => ({
       x, y, width: 124, height: 126, radius: 23,
       animation: GameSprites.create("tree", "idle")
@@ -908,6 +1130,8 @@
       coins.forEach(coin => coin.animation?.update(dt));
       goal?.animation?.update(dt);
       monkeys.forEach(monkey => monkey.animation?.update(dt));
+      dragons.forEach(dragon => dragon.animation?.update(dt));
+      fireballs.forEach(ball => ball.animation.update(dt));
       updateRocks(dt);
       if (stageIntroTimer === 0) transitionPhase = "none";
       return;
@@ -921,6 +1145,7 @@
         player.frameTimer -= 0.18;
       }
       monkeys.forEach(monkey => monkey.animation?.update(dt));
+      dragons.forEach(dragon => dragon.animation?.update(dt));
       if (stageOutroTimer >= 2.15 && !stageTransitioning) advanceStage();
       return;
     }
@@ -943,6 +1168,8 @@
       updateCoinsAndGoal(dt);
       updateDoors(dt);
       monkeys.forEach(monkey => updateMonkey(monkey, dt));
+      dragons.forEach(dragon => updateDragon(dragon, dt));
+      updateFireballs(dt);
       return;
     }
     player.attackCooldown = Math.max(0, player.attackCooldown - dt);
@@ -1007,6 +1234,8 @@
     updateCoinsAndGoal(dt);
     updateDoors(dt);
     monkeys.forEach(monkey => updateMonkey(monkey, dt));
+    dragons.forEach(dragon => updateDragon(dragon, dt));
+    updateFireballs(dt);
   }
 
   function advanceStage() {
