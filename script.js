@@ -18,23 +18,20 @@
 
   const doorSheet = new Image();
   const dialogueBubble = new Image();
-  const doorCoinImage = new Image();
+  let doorCoinAnimation = null;
   let doorAssetsReady = false;
   let doorAssetsLoaded = 0;
   function markDoorAssetLoaded() {
     doorAssetsLoaded++;
-    if (doorAssetsLoaded === 3) { doorAssetsReady = true; tryStartGame(); }
+    if (doorAssetsLoaded === 2) { doorAssetsReady = true; tryStartGame(); }
   }
   doorSheet.onload = markDoorAssetLoaded;
   dialogueBubble.onload = markDoorAssetLoaded;
-  doorCoinImage.onload = markDoorAssetLoaded;
-  doorCoinImage.onerror = markDoorAssetLoaded;
   doorSheet.onerror = dialogueBubble.onerror = () => {
     loading.textContent = "No se pudieron cargar los recursos de las puertas.";
   };
   doorSheet.src = "images/items/door.png";
   dialogueBubble.src = "images/items/dialogue.png";
-  doorCoinImage.src = "images/items/coin.png";
   const DOOR_FRAMES = [
     {x:46,y:347,width:448,height:358},
     {x:557,y:347,width:179,height:358},
@@ -305,7 +302,8 @@
     const w = frame.width * scale, h = frame.height * scale;
     ctx.save();
     ctx.translate(door.x, door.y);
-    ctx.rotate(door.angle);
+    // Mantener las puertas verticales en ambos puentes.
+    ctx.rotate(0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(doorSheet,frame.x,frame.y,frame.width,frame.height,-w/2,-h/2,w,h);
     ctx.restore();
@@ -314,18 +312,22 @@
       ctx.save();
       ctx.imageSmoothingEnabled=false;
       ctx.drawImage(dialogueBubble,bx,by,bw,bh);
-      if (doorCoinImage.complete && doorCoinImage.naturalWidth) {
-        ctx.drawImage(doorCoinImage,0,0,doorCoinImage.naturalWidth/5,doorCoinImage.naturalHeight,
-          door.x-30,door.y-104,27,27);
+      if (!doorCoinAnimation && window.GameSprites) {
+        doorCoinAnimation = GameSprites.create("coin", "spin");
+      }
+      if (doorCoinAnimation) {
+        // Usar el recorte animado y normalizado evita aplastar la moneda.
+        doorCoinAnimation.draw(ctx, door.x-43, door.y-113, 34, 34);
       }
       ctx.fillStyle="#51270e";ctx.font="bold 25px Nunito, sans-serif";
       ctx.textAlign="left";ctx.textBaseline="middle";
-      ctx.fillText(String(door.cost),door.x+2,door.y-90);
+      ctx.fillText(String(door.cost),door.x-3,door.y-96);
       ctx.restore();
     }
   }
 
   function updateDoors(dt) {
+    if (doorCoinAnimation) doorCoinAnimation.update(dt);
     for (const door of doors) {
       if (door.state === "opening") {
         door.timer += dt;
@@ -335,7 +337,8 @@
       }
       if (door.state !== "closed") continue;
       const distance=Math.hypot(player.x-door.x,player.y-door.y);
-      if (distance<56) {
+      // Abrir automáticamente al tocar la puerta.
+      if (distance<74) {
         if (collectedCoins>=door.cost) {
           collectedCoins-=door.cost;door.state="opening";door.timer=0;door.frame=0;
           setStatus("Has pagado "+door.cost+" monedas. ¡Abriendo puerta!");
@@ -473,8 +476,8 @@
       trees: [[610,90],[930,115],[350,610],[1280,620],[520,840],[1090,850]],
       rocks: [[600,225],[880,230],[250,760],[500,880],[1120,760],[1390,820]],
       doors: [
-        {x:600,y:565,angle:1.0,cost:5},
-        {x:940,y:565,angle:-1.0,cost:8}
+        {x:600,y:565,angle:0,cost:5},
+        {x:940,y:565,angle:0,cost:8}
       ],
       walkableAreas: [
         [[500,275],[480,220],[500,155],[550,85],[625,35],[715,12],[805,25],[895,70],[970,140],[1010,205],[1000,265],[950,310],[865,335],[770,340],[675,330],[575,315]],
