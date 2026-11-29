@@ -463,7 +463,8 @@
       map: "images/stages/stage%203.png",
       playerStart: [768,500],
       coinPositions: [
-        [680,445],[750,430],[820,445],[730,510],
+        // Menos monedas en la plataforma central para evitar la concentración.
+        [680,445],[820,445],
         [585,110],[690,70],[820,95],[930,145],
         [560,205],[690,250],[850,260],[960,220],
         [350,700],[1180,700],[1300,820],[230,820]
@@ -475,6 +476,8 @@
       ],
       trees: [[610,90],[930,115],[350,610],[1280,620],[520,840],[1090,850]],
       rocks: [[600,225],[880,230],[250,760],[500,880],[1120,760],[1390,820]],
+      // La estrella solo puede salir de rocas en las dos islas tras las puertas.
+      starEligibleRocks: [[250,760],[500,880],[1120,760],[1390,820]],
       doors: [
         {x:600,y:565,angle:0,cost:5},
         {x:940,y:565,angle:0,cost:8}
@@ -513,8 +516,12 @@
       x, y, width: 124, height: 126, radius: 23,
       animation: GameSprites.create("tree", "idle")
     }));
+    const eligibleStarRockKeys = new Set(
+      (config.starEligibleRocks || config.rocks).map(([x, y]) => x + "," + y)
+    );
     rocks = config.rocks.map(([x, y]) => ({
       x, y, width: 78, height: 72, radius: 27,
+      starEligible: eligibleStarRockKeys.has(x + "," + y),
       state: "intact", animation: GameSprites.create("rock", "idle")
     }));
     doors = (config.doors || []).map((d, index) => ({
@@ -529,15 +536,18 @@
 
     // Contamos también las rocas que ya están rompiéndose: si varias se
     // destruyen casi a la vez, ninguna puede saltarse la garantía.
-    const unresolvedRocks = rocks.filter(candidate =>
-      candidate.state === "intact" || candidate.state === "breaking"
+    const eligibleRock = activeLevelConfig.starEligibleRocks
+      ? rock.starEligible
+      : true;
+    const unresolvedEligibleRocks = rocks.filter(candidate =>
+      candidate.starEligible &&
+      (candidate.state === "intact" || candidate.state === "breaking")
     ).length;
-    const isLastAvailableRock = unresolvedRocks === 0;
+    const isLastEligibleRock = eligibleRock && unresolvedEligibleRocks === 0;
 
-    // Antes de la última roca: 55% moneda, 30% mono y 15% estrella.
-    // Si la estrella aún no ha aparecido, la última roca disponible
-    // SIEMPRE la contiene. Así el objetivo nunca puede quedar inaccesible.
-    if (!starSpawned && (roll >= 0.85 || isLastAvailableRock)) {
+    // En el Stage 3, solo las rocas de las dos islas tras las puertas
+    // pueden contener la estrella. La última de esas rocas la garantiza.
+    if (!starSpawned && eligibleRock && (roll >= 0.85 || isLastEligibleRock)) {
       goal = {
         x: rock.x,
         y: rock.y - 8,
