@@ -167,3 +167,24 @@ kbd {
 .retry-button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .retry-button:active { transform: translate(-50%, 46px); box-shadow: 0 2px 0 #071a37; }
 .retry-button[hidden] { display: none; }
+
+
+.play-again-button {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, 76px);
+  padding: 16px 30px;
+  border: 3px solid #ffe08a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2875b8, #173b70);
+  color: #fff;
+  font: 900 22px 'Nunito', sans-serif;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #071a37, 0 0 18px #ffd76a66;
+}
+.play-again-button:hover { background: linear-gradient(180deg, #398bd1, #24558e); }
+.play-again-button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+.play-again-button:active { transform: translate(-50%, 80px); box-shadow: 0 1px 0 #071a37; }
+.play-again-button[hidden] { display: none; }
