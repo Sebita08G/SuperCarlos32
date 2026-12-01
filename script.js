@@ -178,7 +178,7 @@
     monkey.defeatedTimer = 0;
     if (!monkey.coinDropped) {
       monkey.coinDropped = true;
-      if (currentStage === 5 && Math.random() < 0.45) {
+      if ((currentStage === 5 || currentStage === 6) && Math.random() < 0.45) {
         spawnKey(monkey.x, monkey.y - 18);
         setStatus("¡El enemigo ha soltado una llave!");
       } else {
@@ -305,7 +305,7 @@
     dragon.state = "defeated";
     dragon.animation.setAnimation("defeated", true);
     dragon.defeatedTimer = 0;
-    if (currentStage === 5 && Math.random() < 0.45) {
+    if ((currentStage === 5 || currentStage === 6) && Math.random() < 0.45) {
       spawnKey(dragon.x, dragon.y - 18);
       setStatus("¡El dragón ha soltado una llave!");
     } else setStatus("¡Has derrotado al dragón!");
@@ -579,7 +579,7 @@
     ctx.textBaseline = "middle";
     ctx.fillText("Monedas: " + collectedCoins, 38, 47);
     ctx.fillText("Vidas: " + "♥".repeat(playerHealth) + "♡".repeat(3 - playerHealth), 38, 96);
-    if (currentStage === 5) {
+    if (currentStage === 5 || currentStage === 6) {
       ctx.fillStyle = carryingKey ? "#ffe08a" : "#c8d8e8";
       ctx.fillText(carryingKey ? "Llave: ✓" : "Llave: —", 38, 125);
     }
@@ -802,9 +802,59 @@
         [[980,600],[1070,570],[1120,650],[1030,700]]
       ],
       blockedAreas: []
+    },
+    6: {
+      map: "images/stages/stage%206.webp",
+      playerStart: [365, 470],
+      coinPositions: [
+        [230,180],[500,260],[600,610],[300,700],[520,760],
+        [1150,180],[1390,250],[1510,570],[1300,740],[1120,650]
+      ],
+      goalPosition: null,
+      monkeys: [
+        {x:210,y:310,radius:48},{x:500,y:470,radius:52},
+        {x:340,y:690,radius:50},{x:1130,y:280,radius:48},
+        {x:1430,y:430,radius:52},{x:1370,y:700,radius:50}
+      ],
+      dragons: [
+        {x:550,y:180,radius:70},{x:620,y:610,radius:72},
+        {x:1160,y:610,radius:74},{x:1510,y:300,radius:70}
+      ],
+      trees: [
+        [185,120],[470,120],[570,390],[190,590],[500,790],
+        [1120,115],[1480,135],[1550,510],[1120,720],[1390,810]
+      ],
+      rocks: [
+        [300,250],[590,300],[130,470],[430,590],[570,740],
+        [1100,230],[1480,250],[1540,650],[1190,730],[1370,520]
+      ],
+      chests: [
+        [250,390],[500,650],[610,450],
+        [1120,390],[1390,610],[1510,450]
+      ],
+      // La estrella solo se asigna a uno de los cofres de la isla derecha.
+      starEligibleChestIndices: [3,4,5],
+      keyPositions: [[420,330],[230,730],[600,190],[1260,500]],
+      doors: [
+        {x:855,y:245,angle:0,cost:6},
+        {x:855,y:565,angle:0,cost:6}
+      ],
+      walkableAreas: [
+        // Isla izquierda: contorno interior de la tierra.
+        [[18,340],[35,250],[80,165],[150,105],[245,55],[350,35],[440,65],[520,115],[600,155],[685,205],[725,270],[710,340],[690,405],[720,470],[690,545],[650,620],[600,705],[530,785],[440,825],[340,825],[245,800],[155,760],[75,690],[25,600],[8,490],[10,410]],
+        // Isla derecha.
+        [[990,275],[1025,205],[1080,145],[1160,105],[1230,45],[1330,35],[1420,65],[1500,120],[1580,190],[1640,285],[1658,390],[1635,500],[1600,600],[1545,700],[1480,775],[1390,820],[1290,815],[1200,785],[1125,740],[1060,680],[1010,610],[975,540],[970,445],[980,360]],
+        // Puente superior.
+        [[730,195],[975,195],[975,305],[730,305]],
+        // Puente inferior.
+        [[730,500],[975,500],[975,635],[730,635]]
+      ],
+      blockedAreas: [
+        // Agua central y silueta de la calavera.
+        [[700,305],[745,285],[790,300],[830,320],[875,305],[920,300],[970,325],[1000,375],[1000,470],[970,510],[925,525],[880,555],[830,565],[780,550],[735,520],[700,485],[680,430],[680,365]]
+      ]
     }
   };
-  let activeLevelConfig = STAGE_CONFIGS[1];
   let blockedAreas = [];
 
   function configureLevelEntities(config) {
@@ -844,7 +894,8 @@
       id:index,x,y,state:"closed",animation:GameSprites.create("chest","closed"),reward:null,reveal:null
     }));
     const rewards = ["key","coin","enemy","key","coin","enemy","coin"];
-    const starIndex = Math.floor(Math.random() * chests.length);
+    const eligibleStarIndices = config.starEligibleChestIndices || chests.map((_,index) => index);
+    const starIndex = eligibleStarIndices[Math.floor(Math.random() * eligibleStarIndices.length)];
     chests.forEach((chest,index) => {
       chest.reward = index === starIndex ? "star" : rewards[(index + Math.floor(Math.random()*rewards.length)) % rewards.length];
     });
@@ -960,7 +1011,7 @@
       return;
     }
 
-    if (currentStage === 5 && roll < 0.32) {
+    if ((currentStage === 5 || currentStage === 6) && roll < 0.32) {
       spawnKey(rock.x, rock.y - 18);
       setStatus("¡La roca ha escondido una llave!");
       return;
@@ -1419,7 +1470,8 @@
   function advanceStage() {
     stageTransitioning = true;
     if (currentStage >= 6) {
-      setStatus("¡Has completado todos los stages disponibles!");
+      stageTransitioning = false;
+      setStatus("¡Felicidades! ¡Has completado el juego!");
       return;
     }
 
@@ -1596,7 +1648,7 @@
     if (!keys.has(key) && (key === "Space" || key === "KeyX") && !victory) {
       startAttack();
     }
-    if (!keys.has(key) && (key === "KeyE" || key === "Enter") && !victory && currentStage === 5) {
+    if (!keys.has(key) && (key === "KeyE" || key === "Enter") && !victory && (currentStage === 5 || currentStage === 6)) {
       openNearbyChest();
     }
     keys.add(key);
