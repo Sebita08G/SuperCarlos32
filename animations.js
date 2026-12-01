@@ -189,18 +189,28 @@
       let drawX = x + (width - this.clipWidth * scale) / 2 +
         (this.clipWidth - frame.width) * scale / 2;
 
-      // En las poses laterales, la cola desplaza el centro de la silueta.
-      // Alineamos el eje del cuerpo (no el centro de toda la caja) para que
-      // el tercer paso no parezca adelantarse durante el ciclo de caminar.
+      // El dragón tiene siluetas asimétricas (cola, alas y poses de ataque).
+      // Por eso usamos un pivote corporal por clip, en lugar de centrar cada
+      // recorte por su caja alfa. Los valores están expresados en píxeles
+      // dentro de cada celda original de 256 px.
       if (this.name === "dragon") {
-        const frameIndex = this.clip.row * this.asset.definition.columns + column;
-        const bodyAnchors = { 3: 132, 4: 134, 5: 145, 10: 136, 11: 145 };
-        const anchorX = bodyAnchors[frameIndex];
-        if (anchorX !== undefined) {
-          const cellLeft = (frameIndex % this.asset.definition.columns) * this.asset.frameWidth;
+        const pivots = {
+          walkFront: [132, 134, 128],
+          walkSide: [132, 134, 145],
+          walkBack: [133, 136, 128],
+          attackFront: [132],
+          attackSide: [136, 145]
+        };
+        const pivotX = pivots[this.animationName]?.[this.frame];
+        if (pivotX !== undefined) {
+          const cellLeft = column * this.asset.frameWidth;
           const cropLeft = frame.x - cellLeft;
-          const anchorWithinFrame = anchorX - cropLeft;
+          const anchorWithinFrame = pivotX - cropLeft;
           drawX = x + width / 2 - anchorWithinFrame * scale;
+        } else if (this.animationName === "defeated") {
+          // En la caída, las poses cambian mucho de forma. Se usa el centro
+          // geométrico de cada silueta, manteniendo la línea inferior común.
+          drawX = x + width / 2 - (frame.width * scale) / 2;
         }
       }
       const drawY = y + height - drawHeight;
