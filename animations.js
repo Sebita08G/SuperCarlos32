@@ -97,6 +97,103 @@
     return frames;
   }
 
+
+  // El dragón usa una cuadrícula de celdas cuadradas normalizadas.
+  // El punto de apoyo se calcula a partir del componente corporal más grande,
+  // no del centro de la silueta (que cambia cuando se mueve la cola o las alas).
+  function findDragonFootAnchor(image, left, top, width, height) {
+    const cell = document.createElement("canvas");
+    cell.width = Math.ceil(width);
+    cell.height = Math.ceil(height);
+    const cellContext = cell.getContext("2d", { willReadFrequently: true });
+    cellContext.drawImage(image, left, top, width, height, 0, 0, cell.width, cell.height);
+    const data = cellContext.getImageData(0, 0, cell.width, cell.height).data;
+    const w = cell.width, h = cell.height;
+    const visited = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let bestArea = 0;
+    let bestAnchor = { x: w / 2, y: h - 1 };
+
+    for (let start = 0; start < w * h; start++) {
+      if (visited[start]) continue;
+      const alpha = data[start * 4 + 3];
+      if (alpha <= 8) { visited[start] = 1; continue; }
+
+      let head = 0, tail = 0, area = 0;
+      let bottom = -1, footLeft = w, footRight = -1;
+      queue[tail++] = start;
+      visited[start] = 1;
+
+      while (head < tail) {
+        const index = queue[head++];
+        const px = index % w;
+        const py = Math.floor(index / w);
+        area++;
+        if (py > bottom) {
+          bottom = py;
+          footLeft = px;
+          footRight = px;
+        } else if (py >= bottom - 2) {
+          footLeft = Math.min(footLeft, px);
+          footRight = Math.max(footRight, px);
+        }
+
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            if (!ox && !oy) continue;
+            const nx = px + ox, ny = py + oy;
+            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+            const next = ny * w + nx;
+            if (visited[next]) continue;
+            visited[next] = 1;
+            if (data[next * 4 + 3] > 8) queue[tail++] = next;
+          }
+        }
+      }
+
+      if (area > bestArea) {
+        bestArea = area;
+        bestAnchor = { x: (footLeft + footRight) / 2, y: bottom };
+      }
+    }
+    return bestAnchor;
+  }
+
+  function normalizeDragonFrames(image, definition, frameWidth, frameHeight) {
+    const size = 256;
+    const anchorX = size / 2;
+    const anchorY = 224;
+    // Una escala común para todos los fotogramas: evita que una pose más
+    // ancha (por ejemplo, con la cola extendida) reduzca o agrande el dragón.
+    const scale = Math.min(0.70, (size * 0.94) / frameHeight, (size * 0.94) / frameWidth);
+    const frames = [];
+
+    for (let row = 0; row < definition.rows; row++) {
+      for (let col = 0; col < definition.columns; col++) {
+        const sourceX = col * frameWidth;
+        const sourceY = row * frameHeight;
+        const anchor = findDragonFootAnchor(
+          image, sourceX, sourceY, frameWidth, frameHeight
+        );
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext("2d");
+        context.imageSmoothingEnabled = false;
+        context.drawImage(
+          image,
+          sourceX, sourceY, frameWidth, frameHeight,
+          anchorX - anchor.x * scale,
+          anchorY - anchor.y * scale,
+          frameWidth * scale,
+          frameHeight * scale
+        );
+        frames.push({ canvas, width: size, height: size, anchorX, anchorY });
+      }
+    }
+    return frames;
+  }
+
   function loadImage(name, definition) {
     return new Promise((resolve, reject) => {
       const image = new Image();
@@ -108,9 +205,11 @@
           reject(new Error("Spritesheet inválido: " + name));
           return;
         }
+        const frames = name === "dragon"
+          ? normalizeDragonFrames(image, definition, frameWidth, frameHeight)
+          : scanFrames(image, definition, frameWidth, frameHeight);
         loaded[name] = {
-          image, definition, frameWidth, frameHeight,
-          frames: scanFrames(image, definition, frameWidth, frameHeight)
+          image, definition, frameWidth, frameHeight, frames
         };
         resolve(loaded[name]);
       };
@@ -154,8 +253,14 @@
       // Igual que con el mono: cada animación calcula su propia caja de
       // referencia. Así caminar, atacar y caer derrotado no heredan las
       // dimensiones de poses con siluetas muy diferentes.
-      this.clipWidth = Math.max(...bounds.map(frame => frame.width));
-      this.clipHeight = Math.max(...bounds.map(frame => frame.height));
+      if (this.name === "dragon") {
+        // Todas las poses del dragón ocupan una celda fija de 256 × 256.
+        this.clipWidth = 256;
+        this.clipHeight = 256;
+      } else {
+        this.clipWidth = Math.max(...bounds.map(frame => frame.width));
+        this.clipHeight = Math.max(...bounds.map(frame => frame.height));
+      }
     }
 
     update(deltaTime) {
@@ -181,51 +286,33 @@
       const index = this.clip.row * this.asset.definition.columns + column;
       const frame = this.asset.frames[index];
 
-      // Escala uniforme y línea inferior común para evitar aplastamiento
-      // y saltos de posición entre fotogramas consecutivos.
-      const scale = Math.min(width / this.clipWidth, height / this.clipHeight);
-      const drawWidth = frame.width * scale;
-      const drawHeight = frame.height * scale;
-      let drawX = x + (width - this.clipWidth * scale) / 2 +
-        (this.clipWidth - frame.width) * scale / 2;
-
-      // El dragón tiene siluetas asimétricas (cola, alas y poses de ataque).
-      // Por eso usamos un pivote corporal por clip, en lugar de centrar cada
-      // recorte por su caja alfa. Los valores están expresados en píxeles
-      // dentro de cada celda original de 256 px.
-      if (this.name === "dragon") {
-        const pivots = {
-          walkFront: [132, 134, 128],
-          walkSide: [132, 134, 145],
-          walkBack: [133, 136, 128],
-          attackFront: [132],
-          attackSide: [136, 145]
-        };
-        const pivotX = pivots[this.animationName]?.[this.frame];
-        if (pivotX !== undefined) {
-          const cellLeft = column * this.asset.frameWidth;
-          const cropLeft = frame.x - cellLeft;
-          const anchorWithinFrame = pivotX - cropLeft;
-          drawX = x + width / 2 - anchorWithinFrame * scale;
-        } else if (this.animationName === "defeated") {
-          // En la caída, las poses cambian mucho de forma. Se usa el centro
-          // geométrico de cada silueta, manteniendo la línea inferior común.
-          drawX = x + width / 2 - (frame.width * scale) / 2;
-        }
-      }
-      const drawY = y + height - drawHeight;
-
       context.save();
       context.imageSmoothingEnabled = false;
       if (options.flipX) {
         context.translate(x * 2 + width, 0);
         context.scale(-1, 1);
       }
-      context.drawImage(
-        this.asset.image,
-        frame.x, frame.y, frame.width, frame.height,
-        drawX, drawY, drawWidth, drawHeight
-      );
+
+      if (this.name === "dragon") {
+        // x/y son la caja de dibujo del enemigo; el anclaje se sitúa en
+        // el centro de los pies y en la línea inferior de esa caja.
+        const scale = Math.min(width / 256, height / 256);
+        const drawX = x + width / 2 - frame.anchorX * scale;
+        const drawY = y + height - frame.anchorY * scale;
+        context.drawImage(frame.canvas, drawX, drawY, 256 * scale, 256 * scale);
+      } else {
+        const scale = Math.min(width / this.clipWidth, height / this.clipHeight);
+        const drawWidth = frame.width * scale;
+        const drawHeight = frame.height * scale;
+        const drawX = x + (width - this.clipWidth * scale) / 2 +
+          (this.clipWidth - frame.width) * scale / 2;
+        const drawY = y + height - drawHeight;
+        context.drawImage(
+          this.asset.image,
+          frame.x, frame.y, frame.width, frame.height,
+          drawX, drawY, drawWidth, drawHeight
+        );
+      }
       context.restore();
     }
 
