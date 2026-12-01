@@ -804,7 +804,7 @@
       blockedAreas: []
     },
     6: {
-      map: "images/stages/stage%206.webp",
+      map: "images/stages/stage%206.png",
       playerStart: [365, 470],
       coinPositions: [
         [230,180],[500,260],[600,610],[300,700],[520,760],
@@ -834,6 +834,8 @@
       ],
       // La estrella solo se asigna a uno de los cofres de la isla derecha.
       starEligibleChestIndices: [3,4,5],
+      // En este nivel la estrella se consigue exclusivamente en un cofre.
+      starEligibleRocks: [],
       keyPositions: [[420,330],[230,730],[600,190],[1260,500]],
       doors: [
         {x:855,y:245,angle:0,cost:6},
@@ -851,7 +853,7 @@
       ],
       blockedAreas: [
         // Agua central y silueta de la calavera.
-        [[700,305],[745,285],[790,300],[830,320],[875,305],[920,300],[970,325],[1000,375],[1000,470],[970,510],[925,525],[880,555],[830,565],[780,550],[735,520],[700,485],[680,430],[680,365]]
+        [[700,305],[745,285],[790,300],[830,320],[875,305],[920,300],[970,325],[1000,375],[1000,450],[970,480],[925,495],[880,495],[830,495],[780,495],[735,480],[700,450],[680,400],[680,350]]
       ]
     }
   };
