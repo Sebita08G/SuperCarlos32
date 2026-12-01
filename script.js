@@ -10,6 +10,7 @@
   const loading = document.getElementById("loading");
   const pauseButton = document.getElementById("pause-button");
   const retryButton = document.getElementById("retry-button");
+  const playAgainButton = document.getElementById("play-again-button");
   let paused = false;
 
   const map = new Image();
@@ -132,6 +133,7 @@
   let damageCooldown = 0;
   let victory = false;
   let gameOver = false;
+  let gameFinished = false;
   let victoryTimer = 0;
   let stageTransitioning = false;
   let stageIntroTimer = 0;
@@ -1390,7 +1392,7 @@
   }
 
   function update(dt) {
-    if (paused || gameOver) return;
+    if (paused || gameOver || gameFinished) return;
     updateKeysAndChests(dt);
     if (stageIntroTimer > 0) {
       stageIntroTimer = Math.max(0, stageIntroTimer - dt);
@@ -1509,7 +1511,11 @@
     stageTransitioning = true;
     if (currentStage >= 6) {
       stageTransitioning = false;
-      setStatus("¡Felicidades! ¡Has completado el juego!");
+      gameFinished = true;
+      victory = false;
+      paused = false;
+      keys.clear();
+      setStatus("¡Fin del juego! Gracias por jugar.");
       return;
     }
 
@@ -1562,6 +1568,8 @@
 
   function render() {
     retryButton.hidden = !gameOver;
+    pauseButton.hidden = gameFinished;
+    playAgainButton.hidden = !gameFinished;
     if (!mapReady) return;
     ctx.clearRect(0, 0, WORLD.width, WORLD.height);
     ctx.imageSmoothingEnabled = false;
@@ -1590,6 +1598,23 @@
       ctx.fillText("STAGE " + currentStage, WORLD.width / 2, WORLD.height / 2 - 12);
       ctx.fillStyle = "#ffffff"; ctx.font = "bold 27px Nunito, sans-serif";
       ctx.fillText("¡Prepárate para explorar!", WORLD.width / 2, WORLD.height / 2 + 55);
+      ctx.restore();
+    }
+    if (gameFinished) {
+      ctx.save();
+      ctx.fillStyle = "rgba(5, 17, 38, 0.88)";
+      ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffe08a";
+      ctx.font = "900 76px Nunito, sans-serif";
+      ctx.shadowColor = "#8b4b12";
+      ctx.shadowBlur = 12;
+      ctx.fillText("¡FIN DEL JUEGO!", WORLD.width / 2, WORLD.height / 2 - 54);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 38px Nunito, sans-serif";
+      ctx.fillText("¡Gracias por jugar!", WORLD.width / 2, WORLD.height / 2 + 28);
       ctx.restore();
     }
     if (paused) {
@@ -1637,6 +1662,65 @@
     lastTime = 0;
   }
 
+  function restartEntireGame() {
+    currentStage = 1;
+    gameFinished = false;
+    gameOver = false;
+    victory = false;
+    stageTransitioning = true;
+    paused = false;
+    keys.clear();
+    pauseButton.hidden = false;
+    playAgainButton.hidden = true;
+    retryButton.hidden = true;
+    loading.textContent = "Preparando una nueva aventura...";
+    loading.classList.remove("hidden");
+    mapReady = false;
+    map.onload = () => {
+      WORLD.width = map.naturalWidth;
+      WORLD.height = map.naturalHeight;
+      canvas.width = WORLD.width;
+      canvas.height = WORLD.height;
+      mapReady = true;
+      configureLevelEntities(STAGE_CONFIGS[1]);
+      player.x = activeLevelConfig.playerStart[0];
+      player.y = activeLevelConfig.playerStart[1];
+      player.direction = "front";
+      player.facingLeft = false;
+      player.moving = false;
+      player.frame = 0;
+      player.frameTimer = 0;
+      player.attacking = false;
+      player.attackTimer = 0;
+      player.attackCooldown = 0;
+      player.damageTimer = 0;
+      player.knockbackX = 0;
+      player.knockbackY = 0;
+      playerHealth = 3;
+      damageCooldown = 0;
+      collectedCoins = 0;
+      victory = false;
+      gameOver = false;
+      gameFinished = false;
+      victoryTimer = 0;
+      stageTransitioning = false;
+      stageIntroTimer = 1.8;
+      stageOutroTimer = 0;
+      transitionPhase = "intro";
+      setPaused(false);
+      loading.classList.add("hidden");
+      setStatus("¡Comienza una nueva aventura!");
+      lastTime = 0;
+    };
+    map.onerror = () => {
+      loading.textContent = "No se pudo cargar el nivel 1.";
+      setStatus("Error al reiniciar el juego.");
+      stageTransitioning = false;
+    };
+    map.src = STAGE_CONFIGS[1].map;
+    lastTime = 0;
+  }
+
   function restartCurrentLevel() {
     if (!activeLevelConfig) return;
     configureLevelEntities(activeLevelConfig);
@@ -1670,6 +1754,7 @@
 
   pauseButton.addEventListener("click", () => setPaused(!paused));
   retryButton.addEventListener("click", restartCurrentLevel);
+  playAgainButton.addEventListener("click", restartEntireGame);
 
   document.addEventListener("keydown", event => {
     const key = event.code;
