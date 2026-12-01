@@ -146,3 +146,24 @@ kbd {
 .pause-button:hover { background: #24558e; }
 .pause-button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .pause-button:active { transform: translateY(2px); box-shadow: 0 1px 0 #071a37; }
+
+
+.retry-button {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, 44px);
+  padding: 13px 22px;
+  border: 2px solid #ffe08a;
+  border-radius: 10px;
+  background: #173b70;
+  color: #fff;
+  font: 900 17px 'Nunito', sans-serif;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #071a37;
+}
+.retry-button:hover { background: #24558e; }
+.retry-button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.retry-button:active { transform: translate(-50%, 46px); box-shadow: 0 2px 0 #071a37; }
+.retry-button[hidden] { display: none; }
