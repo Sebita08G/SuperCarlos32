@@ -462,6 +462,12 @@
     }
     for (const chest of chests) {
       chest.animation.draw(ctx, chest.x - 58, chest.y - 62, 116, 100);
+      if (chest.reveal) {
+        const progress = Math.min(1, chest.reveal.timer / chest.reveal.duration);
+        const rise = Math.sin(progress * Math.PI) * 38;
+        const size = chest.reveal.type === "enemy" ? 104 : 76;
+        chest.reveal.animation.draw(ctx, chest.x-size/2, chest.y-122-rise-size/2, size, size);
+      }
       if (chest.state === "closed" && Math.hypot(player.x-chest.x,player.y-chest.y)<125) {
         ctx.save(); ctx.fillStyle="#fff4cf"; ctx.strokeStyle="#51270e"; ctx.lineWidth=5;
         ctx.font="bold 22px Nunito, sans-serif"; ctx.textAlign="center";
@@ -832,7 +838,7 @@
       width:148, height:118
     }));
     chests = (config.chests || []).map(([x,y],index) => ({
-      id:index,x,y,state:"closed",animation:GameSprites.create("chest","closed"),reward:null
+      id:index,x,y,state:"closed",animation:GameSprites.create("chest","closed"),reward:null,reveal:null
     }));
     const rewards = ["key","coin","enemy","key","coin","enemy","coin"];
     const starIndex = Math.floor(Math.random() * chests.length);
@@ -864,35 +870,57 @@
     return true;
   }
 
+  function revealChestReward(chest) {
+    const type = chest.reward;
+    const sprite = type === "star" ? GameSprites.create("star","idle")
+      : type === "coin" ? GameSprites.create("coin","spin")
+      : type === "key" ? GameSprites.create("key","spin")
+      : GameSprites.create("monkey","walkFront");
+    chest.reveal = {type,animation:sprite,timer:0,duration:1.15};
+    setStatus(type === "star" ? "¡Un brillo misterioso...!" : "¡El cofre ha revelado su sorpresa!");
+  }
+
+  function resolveChestReward(chest) {
+    chest.reveal = null;
+    if (chest.reward === "star") {
+      setStatus("¡Has encontrado LA ESTRELLA!");
+      beginStageVictory();
+    } else if (chest.reward === "coin") {
+      coins.push({x:chest.x,y:chest.y-82,collected:false,dropped:true,
+        animation:GameSprites.create("coin","spin"),radius:25});
+      setStatus("¡El cofre contenía una moneda!");
+    } else if (chest.reward === "key") {
+      spawnKey(chest.x,chest.y-82);
+      setStatus("¡El cofre contenía otra llave!");
+    } else {
+      const spawnX = canStandAt(chest.x+90,chest.y) ? chest.x+90 : chest.x-90;
+      monkeys.push(createMonkey({x:spawnX,y:chest.y,radius:42},monkeys.length));
+      setStatus("¡Sorpresa! ¡Ha salido un enemigo del cofre!");
+    }
+  }
+
   function updateKeysAndChests(dt) {
     for (const chest of chests) {
       if (chest.state === "opening") {
         chest.animation.update(dt);
         if (chest.animation.isFinished) {
           chest.state = "open";
-          if (chest.reward === "star") {
-            setStatus("¡Has encontrado LA ESTRELLA!");
-            beginStageVictory();
-          } else if (chest.reward === "coin") {
-            coins.push({x:chest.x,y:chest.y-55,collected:false,dropped:true,
-              animation:GameSprites.create("coin","spin"),radius:25});
-            setStatus("¡El cofre contenía una moneda!");
-          } else if (chest.reward === "key") {
-            spawnKey(chest.x+62,chest.y-12);
-            setStatus("¡El cofre contenía otra llave!");
-          } else {
-            const spawnX = canStandAt(chest.x+90,chest.y) ? chest.x+90 : chest.x-90;
-            monkeys.push(createMonkey({x:spawnX,y:chest.y,radius:42},monkeys.length));
-            setStatus("¡Sorpresa! ¡Ha salido un enemigo del cofre!");
-          }
+          revealChestReward(chest);
         }
       }
+      if (chest.reveal) {
+        chest.reveal.timer += dt;
+        chest.reveal.animation.update(dt);
+        if (chest.reveal.timer >= chest.reveal.duration) resolveChestReward(chest);
+      }
     }
-    for (const key of groundKeys) {
-      if (key.collected) continue;
+    // Se recorre al revés para retirar la llave del mundo en el mismo instante
+    // en que el jugador la toca, sin dejar restos visibles en el suelo.
+    for (let i = groundKeys.length - 1; i >= 0; i--) {
+      const key = groundKeys[i];
       key.animation.update(dt);
-      if (!carryingKey && Math.hypot(player.x-key.x,player.y-key.y)<48) {
-        key.collected = true;
+      if (!carryingKey && Math.hypot(player.x-key.x,player.y-key.y) < Math.max(62, FOOTPRINT_RADIUS + 34)) {
+        groundKeys.splice(i,1);
         carryingKey = true;
         setStatus("¡Has recogido una llave! Busca un cofre.");
       }
