@@ -143,6 +143,9 @@
   let doors = [];
   let dragons = [];
   let fireballs = [];
+  let chests = [];
+  let groundKeys = [];
+  let carryingKey = false;
 
   function setStatus(message) {
     status.textContent = message;
@@ -175,10 +178,15 @@
     monkey.defeatedTimer = 0;
     if (!monkey.coinDropped) {
       monkey.coinDropped = true;
-      coins.push({ x: monkey.x, y: monkey.y - 12, collected: false, dropped: true,
-        animation: GameSprites.create("coin", "spin"), radius: 25 });
+      if (currentStage === 5 && Math.random() < 0.45) {
+        spawnKey(monkey.x, monkey.y - 18);
+        setStatus("¡El enemigo ha soltado una llave!");
+      } else {
+        coins.push({ x: monkey.x, y: monkey.y - 12, collected: false, dropped: true,
+          animation: GameSprites.create("coin", "spin"), radius: 25 });
+        setStatus("¡Has derrotado al mono! Ha soltado una moneda.");
+      }
     }
-    setStatus("¡Has derrotado al mono! Ha soltado una moneda.");
   }
 
   function attackHitsMonkey() {
@@ -297,7 +305,10 @@
     dragon.state = "defeated";
     dragon.animation.setAnimation("defeated", true);
     dragon.defeatedTimer = 0;
-    setStatus("¡Has derrotado al dragón!");
+    if (currentStage === 5 && Math.random() < 0.45) {
+      spawnKey(dragon.x, dragon.y - 18);
+      setStatus("¡El dragón ha soltado una llave!");
+    } else setStatus("¡Has derrotado al dragón!");
   }
 
   function shootDragonFireball(dragon) {
@@ -449,6 +460,19 @@
     for (const tree of trees) {
       tree.animation.draw(ctx, tree.x - tree.width / 2, tree.y - tree.height, tree.width, tree.height);
     }
+    for (const chest of chests) {
+      chest.animation.draw(ctx, chest.x - 58, chest.y - 62, 116, 100);
+      if (chest.state === "closed" && Math.hypot(player.x-chest.x,player.y-chest.y)<125) {
+        ctx.save(); ctx.fillStyle="#fff4cf"; ctx.strokeStyle="#51270e"; ctx.lineWidth=5;
+        ctx.font="bold 22px Nunito, sans-serif"; ctx.textAlign="center";
+        ctx.strokeText(carryingKey ? "E: Abrir cofre" : "Necesitas una llave",chest.x,chest.y-78);
+        ctx.fillText(carryingKey ? "E: Abrir cofre" : "Necesitas una llave",chest.x,chest.y-78);
+        ctx.restore();
+      }
+    }
+    for (const key of groundKeys) {
+      if (!key.collected) key.animation.draw(ctx,key.x-30,key.y-34,60,60);
+    }
     for (const rock of rocks) {
       if (rock.state !== "destroyed") {
         rock.animation.draw(ctx, rock.x - rock.width / 2, rock.y - rock.height, rock.width, rock.height);
@@ -548,6 +572,10 @@
     ctx.textBaseline = "middle";
     ctx.fillText("Monedas: " + collectedCoins, 38, 47);
     ctx.fillText("Vidas: " + "♥".repeat(playerHealth) + "♡".repeat(3 - playerHealth), 38, 96);
+    if (currentStage === 5) {
+      ctx.fillStyle = carryingKey ? "#ffe08a" : "#c8d8e8";
+      ctx.fillText(carryingKey ? "Llave: ✓" : "Llave: —", 38, 125);
+    }
     ctx.restore();
   }
 
@@ -736,10 +764,37 @@
         [[720,265],[880,265],[880,450],[720,450]]
       ],
       blockedAreas: []
+    },
+    5: {
+      map: "images/stages/stage%205.png",
+      playerStart: [760, 785],
+      coinPositions: [[700,155],[280,455],[1270,455],[760,900],[470,760],[1080,760]],
+      goalPosition: null,
+      monkeys: [
+        {x:620,y:180,radius:45},{x:865,y:225,radius:48},
+        {x:135,y:455,radius:45},{x:360,y:535,radius:48},
+        {x:1160,y:420,radius:48},{x:1390,y:555,radius:45},
+        {x:575,y:825,radius:48},{x:930,y:865,radius:48}
+      ],
+      dragons: [],
+      trees: [[555,95],[950,130],[90,350],[405,590],[1130,330],[1470,555],[490,875],[1010,900]],
+      rocks: [[510,210],[900,255],[105,545],[400,400],[1120,540],[1450,410],[510,850],[980,800]],
+      starEligibleRocks: [],
+      chests: [[640,135],[875,250],[115,445],[365,555],[1160,415],[1400,565],[600,825],[925,865]],
+      keyPositions: [[300,360],[760,90],[1290,650],[760,950]],
+      walkableAreas: [
+        [[485,40],[560,12],[670,8],[790,22],[900,55],[990,115],[1030,185],[1005,250],[950,292],[850,315],[735,315],[620,285],[530,235],[490,165]],
+        [[8,360],[45,300],[115,265],[210,245],[315,265],[405,310],[475,380],[505,465],[480,555],[420,625],[325,665],[220,675],[115,635],[40,565],[8,475]],
+        [[1030,350],[1085,290],[1185,255],[1300,260],[1405,300],[1490,365],[1525,450],[1510,550],[1460,625],[1370,675],[1260,690],[1150,655],[1065,590],[1020,500]],
+        [[400,700],[450,645],[545,610],[655,595],[785,605],[905,620],[1010,665],[1080,735],[1105,825],[1070,900],[990,955],[875,990],[740,1005],[610,980],[500,940],[425,875],[390,790]],
+        [[430,300],[510,245],[565,300],[500,385],[440,435]],
+        [[980,270],[1060,315],[1015,405],[940,360]],
+        [[430,555],[520,610],[470,690],[385,635]],
+        [[980,600],[1070,570],[1120,650],[1030,700]]
+      ],
+      blockedAreas: []
     }
   };
-
-  let activeLevelConfig = STAGE_CONFIGS[1];
   let blockedAreas = [];
 
   function configureLevelEntities(config) {
@@ -772,10 +827,75 @@
     }));
     doors = (config.doors || []).map((d, index) => ({
       id:index, x:d.x, y:d.y, angle:d.angle || 0, cost:d.cost,
-      // La colisión cubre el ancho del puente para impedir rodear la puerta.
       radius:76, state:"closed", frame:0, timer:0, warned:false,
       width:148, height:118
     }));
+    chests = (config.chests || []).map(([x,y],index) => ({
+      id:index,x,y,state:"closed",animation:GameSprites.create("chest","closed"),reward:null
+    }));
+    const rewards = ["key","coin","enemy","key","coin","enemy","coin"];
+    const starIndex = Math.floor(Math.random() * chests.length);
+    chests.forEach((chest,index) => {
+      chest.reward = index === starIndex ? "star" : rewards[(index + Math.floor(Math.random()*rewards.length)) % rewards.length];
+    });
+    groundKeys = (config.keyPositions || []).map(([x,y]) => ({
+      x,y,collected:false,animation:GameSprites.create("key","spin")
+    }));
+    carryingKey = false;
+  }
+
+  function spawnKey(x,y) {
+    groundKeys.push({x,y,collected:false,animation:GameSprites.create("key","spin")});
+  }
+
+  function openNearbyChest() {
+    const chest = chests.find(item => item.state === "closed" &&
+      Math.hypot(player.x-item.x,player.y-item.y) < 112);
+    if (!chest) return false;
+    if (!carryingKey) {
+      setStatus("Necesitas encontrar una llave para abrir este cofre.");
+      return true;
+    }
+    carryingKey = false;
+    chest.state = "opening";
+    chest.animation.setAnimation("open",true);
+    setStatus("¡Has abierto un cofre!");
+    return true;
+  }
+
+  function updateKeysAndChests(dt) {
+    for (const chest of chests) {
+      if (chest.state === "opening") {
+        chest.animation.update(dt);
+        if (chest.animation.isFinished) {
+          chest.state = "open";
+          if (chest.reward === "star") {
+            setStatus("¡Has encontrado LA ESTRELLA!");
+            beginStageVictory();
+          } else if (chest.reward === "coin") {
+            coins.push({x:chest.x,y:chest.y-55,collected:false,dropped:true,
+              animation:GameSprites.create("coin","spin"),radius:25});
+            setStatus("¡El cofre contenía una moneda!");
+          } else if (chest.reward === "key") {
+            spawnKey(chest.x+62,chest.y-12);
+            setStatus("¡El cofre contenía otra llave!");
+          } else {
+            const spawnX = canStandAt(chest.x+90,chest.y) ? chest.x+90 : chest.x-90;
+            monkeys.push(createMonkey({x:spawnX,y:chest.y,radius:42},monkeys.length));
+            setStatus("¡Sorpresa! ¡Ha salido un enemigo del cofre!");
+          }
+        }
+      }
+    }
+    for (const key of groundKeys) {
+      if (key.collected) continue;
+      key.animation.update(dt);
+      if (!carryingKey && Math.hypot(player.x-key.x,player.y-key.y)<48) {
+        key.collected = true;
+        carryingKey = true;
+        setStatus("¡Has recogido una llave! Busca un cofre.");
+      }
+    }
   }
 
   function spawnRockReward(rock) {
@@ -806,6 +926,11 @@
       return;
     }
 
+    if (currentStage === 5 && roll < 0.32) {
+      spawnKey(rock.x, rock.y - 18);
+      setStatus("¡La roca ha escondido una llave!");
+      return;
+    }
     if (roll < (starSpawned ? 0.65 : 0.55)) {
       coins.push({
         x: rock.x,
@@ -1143,6 +1268,7 @@
 
   function update(dt) {
     if (paused || gameOver) return;
+    updateKeysAndChests(dt);
     if (stageIntroTimer > 0) {
       stageIntroTimer = Math.max(0, stageIntroTimer - dt);
       coins.forEach(coin => coin.animation?.update(dt));
@@ -1435,6 +1561,9 @@
     if (paused) return;
     if (!keys.has(key) && (key === "Space" || key === "KeyX") && !victory) {
       startAttack();
+    }
+    if (!keys.has(key) && (key === "KeyE" || key === "Enter") && !victory && currentStage === 5) {
+      openNearbyChest();
     }
     keys.add(key);
   });

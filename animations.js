@@ -2,6 +2,19 @@
   "use strict";
 
   const definitions = {
+    chest: {
+      src: "images/items/chest.png", columns: 5, rows: 1,
+      animations: {
+        closed: { row: 0, start: 0, frames: 1, frameDuration: 1, loop: true },
+        open: { row: 0, start: 1, frames: 4, frameDuration: 0.13, loop: false }
+      }
+    },
+    key: {
+      src: "images/items/Key.png", columns: 5, rows: 1,
+      animations: {
+        spin: { row: 0, start: 0, frames: 5, frameDuration: 0.13, loop: true }
+      }
+    },
     coin: {
       src: "images/items/coin.png", columns: 5, rows: 1,
       animations: {
