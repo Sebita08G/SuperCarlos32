@@ -41,12 +41,14 @@
     dragon: {
       src: "images/enemies/dragon.png", columns: 6, rows: 3,
       animations: {
-        walkFront: { row: 0, start: 0, frames: 3, frameDuration: 0.18, loop: true },
-        walkSide: { row: 0, start: 3, frames: 3, frameDuration: 0.18, loop: true },
-        walkBack: { row: 1, start: 0, frames: 3, frameDuration: 0.18, loop: true },
-        attackFront: { row: 1, start: 3, frames: 1, frameDuration: 0.42, loop: false },
-        attackSide: { row: 1, start: 4, frames: 2, frameDuration: 0.20, loop: false },
-        defeated: { row: 2, start: 0, frames: 6, frameDuration: 0.18, loop: false }
+        walkFront: { row: 0, start: 0, frames: 3, frameDuration: 0.15, loop: true },
+        walkSide: { row: 0, start: 3, frames: 3, frameDuration: 0.15, loop: true },
+        walkBack: { row: 1, start: 0, frames: 3, frameDuration: 0.15, loop: true },
+        // La pose frontal es un fotograma de preparación; el ataque lateral
+        // usa sus dos poses consecutivas para dar sensación de lanzamiento.
+        attackFront: { row: 1, start: 3, frames: 1, frameDuration: 0.48, loop: false },
+        attackSide: { row: 1, start: 4, frames: 2, frameDuration: 0.22, loop: false },
+        defeated: { row: 2, start: 0, frames: 6, frameDuration: 0.15, loop: false }
       }
     },
     fireball: {
