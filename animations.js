@@ -41,14 +41,14 @@
     dragon: {
       src: "images/enemies/dragon.png", columns: 6, rows: 3,
       animations: {
-        walkFront: { row: 0, start: 0, frames: 3, frameDuration: 0.15, loop: true },
-        walkSide: { row: 0, start: 3, frames: 3, frameDuration: 0.15, loop: true },
-        walkBack: { row: 1, start: 0, frames: 3, frameDuration: 0.15, loop: true },
+        walkFront: { row: 0, start: 0, frames: 3, frameDuration: 0.13, loop: true },
+        walkSide: { row: 0, start: 3, frames: 3, frameDuration: 0.13, loop: true },
+        walkBack: { row: 1, start: 0, frames: 3, frameDuration: 0.13, loop: true },
         // La pose frontal es un fotograma de preparación; el ataque lateral
         // usa sus dos poses consecutivas para dar sensación de lanzamiento.
-        attackFront: { row: 1, start: 3, frames: 1, frameDuration: 0.48, loop: false },
-        attackSide: { row: 1, start: 4, frames: 2, frameDuration: 0.22, loop: false },
-        defeated: { row: 2, start: 0, frames: 6, frameDuration: 0.15, loop: false }
+        attackFront: { row: 1, start: 3, frames: 1, frameDuration: 0.42, loop: false },
+        attackSide: { row: 1, start: 4, frames: 2, frameDuration: 0.16, loop: false },
+        defeated: { row: 2, start: 0, frames: 6, frameDuration: 0.12, loop: false }
       }
     },
     fireball: {
@@ -151,8 +151,16 @@
         const index = clip.row * this.asset.definition.columns + clip.start + i;
         bounds.push(this.asset.frames[index]);
       }
-      this.clipWidth = Math.max(...bounds.map(frame => frame.width));
-      this.clipHeight = Math.max(...bounds.map(frame => frame.height));
+      // El dragón usa una cuadrícula fija de 6 columnas × 3 filas.
+      // Mantener una caja común para TODAS sus poses evita que cambie de
+      // tamaño o se desplace al pasar de caminar a atacar o recibir daño.
+      if (this.name === "dragon") {
+        this.clipWidth = Math.max(...this.asset.frames.map(frame => frame.width));
+        this.clipHeight = Math.max(...this.asset.frames.map(frame => frame.height));
+      } else {
+        this.clipWidth = Math.max(...bounds.map(frame => frame.width));
+        this.clipHeight = Math.max(...bounds.map(frame => frame.height));
+      }
     }
 
     update(deltaTime) {
