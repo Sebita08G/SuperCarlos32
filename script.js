@@ -464,9 +464,10 @@
       chest.animation.draw(ctx, chest.x - 58, chest.y - 62, 116, 100);
       if (chest.reveal) {
         const progress = Math.min(1, chest.reveal.timer / chest.reveal.duration);
-        const rise = Math.sin(progress * Math.PI) * 38;
-        const size = chest.reveal.type === "enemy" ? 104 : 76;
-        chest.reveal.animation.draw(ctx, chest.x-size/2, chest.y-122-rise-size/2, size, size);
+        const rise = Math.sin(progress * Math.PI) * 10;
+        const size = chest.reveal.type === "enemy" ? 86 : 68;
+        // El premio se dibuja centrado sobre el cofre, con una pequeña elevación.
+        chest.reveal.animation.draw(ctx, chest.x-size/2, chest.y-22-rise-size/2, size, size);
       }
       if (chest.state === "closed" && Math.hypot(player.x-chest.x,player.y-chest.y)<125) {
         ctx.save(); ctx.fillStyle="#fff4cf"; ctx.strokeStyle="#51270e"; ctx.lineWidth=5;
@@ -783,10 +784,12 @@
         {x:575,y:825,radius:48},{x:930,y:865,radius:48}
       ],
       dragons: [],
-      trees: [[555,95],[950,130],[90,350],[405,590],[1130,330],[1470,555],[490,875],[1010,900]],
+      // Árboles dentro de las islas; ninguno ocupa los cuatro puentes.
+      trees: [[555,95],[950,130],[180,365],[250,580],[1260,405],[1470,555],[490,875],[1010,900]],
       rocks: [[510,210],[900,255],[105,545],[400,400],[1120,540],[1450,410],[510,850],[980,800]],
       starEligibleRocks: [],
-      chests: [[640,135],[875,250],[115,445],[365,555],[1160,415],[1400,565],[600,825],[925,865]],
+      // Dos cofres por isla, alejados de las entradas de los puentes.
+      chests: [[640,135],[820,180],[150,445],[270,555],[1250,420],[1400,565],[600,825],[925,865]],
       keyPositions: [[300,360],[760,90],[1290,650],[760,950]],
       walkableAreas: [
         [[485,40],[560,12],[670,8],[790,22],[900,55],[990,115],[1030,185],[1005,250],[950,292],[850,315],[735,315],[620,285],[530,235],[490,165]],
@@ -876,7 +879,9 @@
       : type === "coin" ? GameSprites.create("coin","spin")
       : type === "key" ? GameSprites.create("key","spin")
       : GameSprites.create("monkey","walkFront");
-    chest.reveal = {type,animation:sprite,timer:0,duration:1.15};
+    // Mantener el premio visible el tiempo suficiente para reconocerlo,
+    // especialmente la estrella antes de activar la victoria.
+    chest.reveal = {type,animation:sprite,timer:0,duration:type === "star" ? 2.6 : 1.65};
     setStatus(type === "star" ? "¡Un brillo misterioso...!" : "¡El cofre ha revelado su sorpresa!");
   }
 
