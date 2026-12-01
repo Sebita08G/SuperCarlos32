@@ -857,6 +857,8 @@
       ]
     }
   };
+  // Configuración activa del nivel; debe existir antes de configurar entidades.
+  let activeLevelConfig = STAGE_CONFIGS[1];
   let blockedAreas = [];
 
   function configureLevelEntities(config) {
