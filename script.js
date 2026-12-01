@@ -306,8 +306,8 @@
     else vy = dy < 0 ? -1 : 1;
 
     fireballs.push({
-      x:dragon.x + vx * 38,
-      y:dragon.y - 12 + vy * 38,
+      x:dragon.x + vx * 48,
+      y:dragon.y - 18 + vy * 48,
       vx:vx * 310, vy:vy * 310, life:4.2, radius:23,
       animation:GameSprites.create("fireball","fly")
     });
@@ -463,7 +463,7 @@
     }
     for (const dragon of dragons) {
       if (dragon.state !== "defeated" || !dragon.animation.isFinished) {
-        dragon.animation.draw(ctx, dragon.x - 58, dragon.y - 65, 116, 130, {flipX:dragon.flipX});
+        dragon.animation.draw(ctx, dragon.x - 64, dragon.y - 72, 128, 144, {flipX:dragon.flipX});
       }
     }
     for (const ball of fireballs) {
@@ -683,23 +683,38 @@
         [1090,520],[1375,810],[620,145],[980,175]
       ],
       goalPosition: null,
-      monkeys: [],
-      dragons: [{x:1190,y:635,radius:78}],
+      // Dos monos y tres dragones patrullan distintas zonas de la isla.
+      monkeys: [
+        {x:600,y:560,radius:48},
+        {x:1040,y:825,radius:54}
+      ],
+      dragons: [
+        {x:390,y:690,radius:72},
+        {x:1120,y:650,radius:76},
+        {x:1390,y:760,radius:68}
+      ],
       trees: [
         [170,505],[430,455],[650,875],
         [1010,455],[1430,630],[1270,870],
         [575,125],[1035,155]
       ],
+      // Más rocas para explorar y conseguir monedas antes de abrir el puente.
       rocks: [
         [300,620],[555,735],[930,545],
-        [1320,755],[760,180],[980,265]
+        [1320,755],[760,180],[980,265],
+        [190,770],[470,835],[740,560],[1180,855],
+        [1450,535],[890,105]
       ],
-      // Todas las rocas pueden esconder la estrella; la última rota
-      // garantiza que el objetivo aparezca.
+      // La estrella puede salir de cualquier roca; la última elegible
+      // garantiza que el objetivo nunca quede inaccesible por azar.
       starEligibleRocks: [
         [300,620],[555,735],[930,545],
-        [1320,755],[760,180],[980,265]
+        [1320,755],[760,180],[980,265],
+        [190,770],[470,835],[740,560],[1180,855],
+        [1450,535],[890,105]
       ],
+      // Puerta única en el puente hacia la isla norte.
+      doors: [{x:800,y:365,angle:0,cost:10}],
       walkableAreas: [
         // Isla pequeña del norte.
         [[445,170],[465,115],[520,65],[590,35],[680,28],[770,35],
@@ -755,8 +770,9 @@
     }));
     doors = (config.doors || []).map((d, index) => ({
       id:index, x:d.x, y:d.y, angle:d.angle || 0, cost:d.cost,
-      radius:43, state:"closed", frame:0, timer:0, warned:false,
-      width:116, height:100
+      // La colisión cubre el ancho del puente para impedir rodear la puerta.
+      radius:76, state:"closed", frame:0, timer:0, warned:false,
+      width:148, height:118
     }));
   }
 
