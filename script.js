@@ -705,13 +705,11 @@
         [190,770],[470,835],[740,560],[1180,855],
         [1450,535],[890,105]
       ],
-      // La estrella puede salir de cualquier roca; la última elegible
-      // garantiza que el objetivo nunca quede inaccesible por azar.
+      // La estrella solo puede aparecer en rocas de la isla pequeña,
+      // situada al otro lado de la puerta. La última roca elegible rota
+      // garantiza que el objetivo siempre termine apareciendo.
       starEligibleRocks: [
-        [300,620],[555,735],[930,545],
-        [1320,755],[760,180],[980,265],
-        [190,770],[470,835],[740,560],[1180,855],
-        [1450,535],[890,105]
+        [760,180],[980,265],[890,105]
       ],
       // Puerta única en el puente hacia la isla norte.
       doors: [{x:800,y:365,angle:0,cost:10}],
