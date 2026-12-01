@@ -795,6 +795,7 @@
       blockedAreas: []
     }
   };
+  let activeLevelConfig = STAGE_CONFIGS[1];
   let blockedAreas = [];
 
   function configureLevelEntities(config) {
