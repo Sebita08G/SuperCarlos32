@@ -146,6 +146,8 @@
   let chests = [];
   let groundKeys = [];
   let carryingKey = false;
+  let maxKeySupply = 0;
+  let keySupplyCreated = 0;
 
   function setStatus(message) {
     status.textContent = message;
@@ -537,11 +539,11 @@
   }
 
   function isPlayerTouchingDoor(door) {
-    // player.x/y representa los pies; comprobar el contacto contra el
-    // rectángulo visible de la puerta evita depender de su centro exacto.
-    const dx = Math.max(0, Math.abs(player.x - door.x) - door.width / 2);
-    const dy = Math.max(0, Math.abs(player.y - door.y) - door.height / 2);
-    return Math.hypot(dx, dy) <= FOOTPRINT_RADIUS + 18;
+    // La detección usa el rectángulo de la puerta, así que funciona al
+    // tocarla por arriba, abajo o cualquiera de sus laterales.
+    const dx = Math.max(0, Math.abs(player.x-door.x) - door.width/2);
+    const dy = Math.max(0, Math.abs(player.y-door.y) - door.height/2);
+    return Math.hypot(dx,dy) <= FOOTPRINT_RADIUS + 24;
   }
 
   function updateDoors(dt) {
@@ -852,8 +854,8 @@
         [[730,500],[975,500],[975,635],[730,635]]
       ],
       blockedAreas: [
-        // Agua central y silueta de la calavera.
-        [[700,305],[745,285],[790,300],[830,320],[875,305],[920,300],[970,325],[1000,375],[1000,450],[970,480],[925,495],[880,495],[830,495],[780,495],[735,480],[700,450],[680,400],[680,350]]
+        // Agua central y silueta de la calavera. Se deja libre el puente superior.
+        [[700,315],[745,315],[790,315],[830,325],[875,315],[920,315],[970,330],[1000,375],[1000,450],[970,480],[925,495],[880,495],[830,495],[780,495],[735,480],[700,450],[680,400],[680,350]]
       ]
     }
   };
@@ -897,20 +899,34 @@
     chests = (config.chests || []).map(([x,y],index) => ({
       id:index,x,y,state:"closed",animation:GameSprites.create("chest","closed"),reward:null,reveal:null
     }));
+    maxKeySupply = chests.length;
+    keySupplyCreated = 0;
+    groundKeys = [];
+    (config.keyPositions || []).forEach(([x,y]) => spawnKey(x,y));
     const rewards = ["key","coin","enemy","key","coin","enemy","coin"];
     const eligibleStarIndices = config.starEligibleChestIndices || chests.map((_,index) => index);
-    const starIndex = eligibleStarIndices[Math.floor(Math.random() * eligibleStarIndices.length)];
+    const starIndex = eligibleStarIndices.length
+      ? eligibleStarIndices[Math.floor(Math.random() * eligibleStarIndices.length)] : -1;
     chests.forEach((chest,index) => {
-      chest.reward = index === starIndex ? "star" : rewards[(index + Math.floor(Math.random()*rewards.length)) % rewards.length];
+      if (index === starIndex) { chest.reward = "star"; return; }
+      let reward = rewards[(index + Math.floor(Math.random()*rewards.length)) % rewards.length];
+      if (reward === "key") {
+        if (keySupplyCreated < maxKeySupply) keySupplyCreated++;
+        else reward = "coin";
+      }
+      chest.reward = reward;
     });
-    groundKeys = (config.keyPositions || []).map(([x,y]) => ({
-      x,y,collected:false,animation:GameSprites.create("key","spin")
-    }));
     carryingKey = false;
   }
 
-  function spawnKey(x,y) {
+  function spawnKey(x,y,reservedReward=false) {
+    // Las llaves asignadas a cofres ya están contabilizadas al crear el nivel.
+    if (!reservedReward) {
+      if (keySupplyCreated >= maxKeySupply) return false;
+      keySupplyCreated++;
+    }
     groundKeys.push({x,y,collected:false,animation:GameSprites.create("key","spin")});
+    return true;
   }
 
   function openNearbyChest() {
@@ -950,7 +966,7 @@
         animation:GameSprites.create("coin","spin"),radius:25});
       setStatus("¡El cofre contenía una moneda!");
     } else if (chest.reward === "key") {
-      spawnKey(chest.x,chest.y-82);
+      spawnKey(chest.x,chest.y-82,true);
       setStatus("¡El cofre contenía otra llave!");
     } else {
       const spawnX = canStandAt(chest.x+90,chest.y) ? chest.x+90 : chest.x-90;
@@ -1262,7 +1278,19 @@
   let mapReady = false;
   let spriteReady = false;
 
-  function pointInPolygon(x, y, polygon) {
+  function pointInPolygon(x, y, polygon, edgeTolerance = 0) {
+    // En los niveles 5 y 6 se admite una pequeña tolerancia en el borde
+    // para evitar que la huella quede bloqueada por redondeos del polígono.
+    if (edgeTolerance > 0) {
+      for (let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
+        const ax=polygon[j][0], ay=polygon[j][1];
+        const bx=polygon[i][0], by=polygon[i][1];
+        const vx=bx-ax, vy=by-ay;
+        const length2=vx*vx+vy*vy || 1;
+        const t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/length2));
+        if (Math.hypot(x-(ax+t*vx),y-(ay+t*vy))<=edgeTolerance) return true;
+      }
+    }
     let inside = false;
     for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
       const a = polygon[i];
@@ -1276,8 +1304,9 @@
 
   function canStandAt(x, y) {
     // La huella completa debe quedar dentro de la isla y fuera de los lagos.
+    const edgeTolerance = currentStage === 5 || currentStage === 6 ? 7 : 0;
     const insideLand = FOOTPRINT_SAMPLES.every(([ox, oy]) =>
-      walkableAreas.some(area => pointInPolygon(x + ox, y + oy, area))
+      walkableAreas.some(area => pointInPolygon(x+ox,y+oy,area,edgeTolerance))
     );
     if (!insideLand) return false;
 
@@ -1296,8 +1325,13 @@
       Math.hypot(x - rock.x, y - rock.y) < rock.radius + FOOTPRINT_RADIUS
     );
     if (blockedByRock) return false;
-    return !doors.some(door => door.state !== "open" &&
-      Math.hypot(x-door.x,y-door.y)<door.radius+FOOTPRINT_RADIUS);
+    // La puerta cerrada bloquea con el mismo rectángulo que usa el contacto.
+    // Al comenzar a abrirse deja de bloquear para permitir el paso inmediato.
+    return !doors.some(door => door.state === "closed" && (() => {
+      const dx=Math.max(0,Math.abs(x-door.x)-door.width/2);
+      const dy=Math.max(0,Math.abs(y-door.y)-door.height/2);
+      return Math.hypot(dx,dy)<=FOOTPRINT_RADIUS;
+    })());
   }
 
   function getFrameColumn() {
