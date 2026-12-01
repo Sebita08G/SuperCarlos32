@@ -128,3 +128,21 @@ kbd {
   .game-footer { flex-direction: column; }
   .hint { text-align: left; }
 }
+
+.pause-button {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: 14px;
+  padding: 10px 16px;
+  border: 2px solid #ffe08a;
+  border-radius: 9px;
+  background: #173b70ee;
+  color: #fff;
+  font: 800 14px 'Nunito', sans-serif;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #071a37;
+}
+.pause-button:hover { background: #24558e; }
+.pause-button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.pause-button:active { transform: translateY(2px); box-shadow: 0 1px 0 #071a37; }
