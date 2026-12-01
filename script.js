@@ -8,6 +8,8 @@
   const ctx = canvas.getContext("2d");
   const status = document.getElementById("status");
   const loading = document.getElementById("loading");
+  const pauseButton = document.getElementById("pause-button");
+  let paused = false;
 
   const map = new Image();
   let currentStage = 1;
@@ -593,7 +595,8 @@
       // tenga que explorar ambos lados de la isla y la zona inferior.
       monkeys: [
         { x: 265, y: 270, radius: 48 },
-        { x: 455, y: 430, radius: 42 },
+        // Alejado del punto inicial [365,435] para evitar contacto inmediato.
+        { x: 555, y: 565, radius: 42 },
         { x: 1285, y: 250, radius: 52 },
         { x: 1450, y: 465, radius: 48 },
         { x: 865, y: 790, radius: 58 }
@@ -1138,7 +1141,7 @@
   }
 
   function update(dt) {
-    if (gameOver) return;
+    if (paused || gameOver) return;
     if (stageIntroTimer > 0) {
       stageIntroTimer = Math.max(0, stageIntroTimer - dt);
       coins.forEach(coin => coin.animation?.update(dt));
@@ -1337,6 +1340,20 @@
       ctx.fillText("¡Prepárate para explorar!", WORLD.width / 2, WORLD.height / 2 + 55);
       ctx.restore();
     }
+    if (paused) {
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 20, 42, 0.72)";
+      ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+      ctx.fillStyle = "#ffe08a";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 68px Nunito, sans-serif";
+      ctx.fillText("JUEGO EN PAUSA", WORLD.width / 2, WORLD.height / 2 - 12);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 25px Nunito, sans-serif";
+      ctx.fillText("Pulsa P o Continuar para reanudar", WORLD.width / 2, WORLD.height / 2 + 52);
+      ctx.restore();
+    }
     if (gameOver) {
       ctx.save();
       ctx.fillStyle = "rgba(12, 20, 35, 0.72)";
@@ -1360,12 +1377,28 @@
     requestAnimationFrame(loop);
   }
 
+  function setPaused(value) {
+    paused = Boolean(value);
+    pauseButton.textContent = paused ? "▶ Continuar" : "Ⅱ Pausar";
+    pauseButton.setAttribute("aria-pressed", String(paused));
+    if (paused) keys.clear();
+    lastTime = 0;
+  }
+
+  pauseButton.addEventListener("click", () => setPaused(!paused));
+
   document.addEventListener("keydown", event => {
     const key = event.code;
+    if (key === "KeyP" || key === "Escape") {
+      event.preventDefault();
+      if (!victory && !gameOver) setPaused(!paused);
+      return;
+    }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(key)) {
       event.preventDefault();
     }
 
+    if (paused) return;
     if (!keys.has(key) && (key === "Space" || key === "KeyX") && !victory) {
       startAttack();
     }
