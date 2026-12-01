@@ -9,6 +9,7 @@
   const status = document.getElementById("status");
   const loading = document.getElementById("loading");
   const pauseButton = document.getElementById("pause-button");
+  const retryButton = document.getElementById("retry-button");
   let paused = false;
 
   const map = new Image();
@@ -1310,6 +1311,7 @@
   }
 
   function render() {
+    retryButton.hidden = !gameOver;
     if (!mapReady) return;
     ctx.clearRect(0, 0, WORLD.width, WORLD.height);
     ctx.imageSmoothingEnabled = false;
@@ -1385,7 +1387,39 @@
     lastTime = 0;
   }
 
+  function restartCurrentLevel() {
+    if (!activeLevelConfig) return;
+    configureLevelEntities(activeLevelConfig);
+    player.x = activeLevelConfig.playerStart[0];
+    player.y = activeLevelConfig.playerStart[1];
+    player.direction = "front";
+    player.facingLeft = false;
+    player.moving = false;
+    player.frame = 0;
+    player.frameTimer = 0;
+    player.attacking = false;
+    player.attackTimer = 0;
+    player.attackCooldown = 0;
+    player.damageTimer = 0;
+    player.knockbackX = 0;
+    player.knockbackY = 0;
+    playerHealth = 3;
+    damageCooldown = 0;
+    collectedCoins = 0;
+    victory = false;
+    gameOver = false;
+    victoryTimer = 0;
+    stageTransitioning = false;
+    stageIntroTimer = 0;
+    stageOutroTimer = 0;
+    transitionPhase = "none";
+    setPaused(false);
+    setStatus("Nivel " + currentStage + " reiniciado. ¡Buena suerte!");
+    lastTime = 0;
+  }
+
   pauseButton.addEventListener("click", () => setPaused(!paused));
+  retryButton.addEventListener("click", restartCurrentLevel);
 
   document.addEventListener("keydown", event => {
     const key = event.code;
