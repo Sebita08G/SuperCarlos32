@@ -1604,6 +1604,7 @@
       rocks.forEach(rock => { rock.state = "intact"; rock.animation.setAnimation("idle", true); });
       victory = false;
       victoryTimer = 0;
+      startLevelMusic();
       transitionPhase = "intro";
       stageIntroTimer = 1.8;
       stageOutroTimer = 0;
