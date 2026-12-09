@@ -13,6 +13,50 @@
   const playAgainButton = document.getElementById("play-again-button");
   let paused = false;
 
+  // Audio del juego. La música comienza tras la primera interacción del usuario,
+  // para respetar las restricciones de reproducción automática del navegador.
+  const audio = {
+    music: new Audio("audio/music/music1.wav"),
+    victory: new Audio("audio/music/victory.wav"),
+    coin: new Audio("audio/sound/coin.wav"),
+    correct: new Audio("audio/sound/correct.wav"),
+    door: new Audio("audio/sound/door.wav"),
+    hurt: new Audio("audio/sound/hurt.wav"),
+    rock: new Audio("audio/sound/rock.wav"),
+    star: new Audio("audio/sound/star.wav")
+  };
+  let audioUnlocked = false;
+  audio.music.loop = true;
+  audio.music.volume = 0.34;
+  audio.victory.volume = 0.62;
+  for (const name of ["coin","correct","door","hurt","rock","star"]) audio[name].volume = 0.55;
+
+  function playSfx(name) {
+    const sound = audio[name];
+    if (!sound) return;
+    try {
+      sound.pause();
+      sound.currentTime = 0;
+      const playback = sound.play();
+      if (playback?.catch) playback.catch(() => {});
+    } catch (_) {}
+  }
+
+  function startLevelMusic() {
+    if (!audioUnlocked || gameFinished || victory || paused) return;
+    const playback = audio.music.play();
+    if (playback?.catch) playback.catch(() => {});
+  }
+
+  function unlockGameAudio() {
+    if (!audioUnlocked) {
+      audioUnlocked = true;
+      startLevelMusic();
+    }
+  }
+
+  document.addEventListener("pointerdown", unlockGameAudio, { once: true });
+
   const map = new Image();
   let currentStage = 1;
   map.src = "images/stages/stage%201.png";
@@ -178,6 +222,7 @@
   function startMonkeyDefeat(monkey) {
     if (monkey.state === "defeated") return;
     monkey.state = "defeated";
+    playSfx("hurt");
     monkey.animation.setAnimation(enemyDefeatAnimation(monkey), true);
     monkey.defeatedTimer = 0;
     if (!monkey.coinDropped) {
@@ -215,6 +260,7 @@
   }
 
   function receivePlayerDamage(sourceX, sourceY) {
+    playSfx("hurt");
     const dx = player.x - sourceX;
     const dy = player.y - sourceY;
     const distance = Math.hypot(dx, dy) || 1;
@@ -231,6 +277,9 @@
   function beginStageVictory() {
     if (victory) return;
     victory = true;
+    audio.music.pause();
+    playSfx("star");
+    playSfx("victory");
     victoryTimer = 0;
     transitionPhase = "outro";
     stageOutroTimer = 0;
@@ -253,6 +302,7 @@
       if (Math.hypot(player.x - coin.x, player.y - coin.y) < 43) {
         coin.collected = true;
         collectedCoins++;
+        playSfx("coin");
         setStatus("Monedas: " + collectedCoins);
       }
     }
@@ -307,6 +357,7 @@
   function startDragonDefeat(dragon) {
     if (dragon.state === "defeated") return;
     dragon.state = "defeated";
+    playSfx("hurt");
     dragon.animation.setAnimation("defeated", true);
     dragon.defeatedTimer = 0;
     if ((currentStage === 5 || currentStage === 6) && Math.random() < 0.45) {
@@ -562,6 +613,7 @@
       if (isPlayerTouchingDoor(door)) {
         if (collectedCoins>=door.cost) {
           collectedCoins-=door.cost;door.state="opening";door.timer=0;door.frame=0;
+          playSfx("door");
           setStatus("Has pagado "+door.cost+" monedas. ¡Abriendo puerta!");
         } else if (!door.warned) {
           door.warned=true;setStatus("Necesitas "+door.cost+" monedas para abrir esta puerta.");
@@ -941,6 +993,7 @@
     }
     carryingKey = false;
     chest.state = "opening";
+    playSfx("door");
     chest.animation.setAnimation("open",true);
     setStatus("¡Has abierto un cofre!");
     return true;
@@ -1000,6 +1053,7 @@
       if (!carryingKey && Math.hypot(player.x-key.x,player.y-key.y) < Math.max(62, FOOTPRINT_RADIUS + 34)) {
         groundKeys.splice(i,1);
         carryingKey = true;
+        playSfx("correct");
         setStatus("¡Has recogido una llave! Busca un cofre.");
       }
     }
@@ -1102,6 +1156,7 @@
       // que estén a su lado o detrás de él.
       if (forwardDistance < -12 || forwardDistance > 112 || lateralDistance > 62) continue;
       rock.state = "breaking";
+      playSfx("rock");
       rock.animation.setAnimation("destroy", true);
       setStatus("¡Has golpeado una roca!");
       break;
@@ -1656,6 +1711,8 @@
 
   function setPaused(value) {
     paused = Boolean(value);
+    if (paused) audio.music.pause();
+    else startLevelMusic();
     pauseButton.textContent = paused ? "▶ Continuar" : "Ⅱ Pausar";
     pauseButton.setAttribute("aria-pressed", String(paused));
     if (paused) keys.clear();
@@ -1663,6 +1720,8 @@
   }
 
   function restartEntireGame() {
+    audio.victory.pause();
+    audio.victory.currentTime = 0;
     currentStage = 1;
     gameFinished = false;
     gameOver = false;
@@ -1708,6 +1767,7 @@
       stageOutroTimer = 0;
       transitionPhase = "intro";
       setPaused(false);
+      startLevelMusic();
       loading.classList.add("hidden");
       setStatus("¡Comienza una nueva aventura!");
       lastTime = 0;
@@ -1757,6 +1817,7 @@
   playAgainButton.addEventListener("click", restartEntireGame);
 
   document.addEventListener("keydown", event => {
+    unlockGameAudio();
     const key = event.code;
     if (key === "KeyP" || key === "Escape") {
       event.preventDefault();
